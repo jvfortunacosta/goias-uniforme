@@ -1,7 +1,8 @@
 // Mesma resposta pra e-mail inexistente, senha errada e conta bloqueada, pra
 // não revelar quais e-mails são administradores.
-export const MENSAGEM_LOGIN_FALHOU =
-  "Não foi possível entrar. Confira o e-mail e a senha. Depois de 5 tentativas erradas, o acesso fica bloqueado por 15 minutos.";
+// Curta pra caber numa linha na área reservada do formulário; a regra de
+// bloqueio aparece fixa no texto de ajuda do campo de senha.
+export const MENSAGEM_LOGIN_FALHOU = "Não foi possível entrar com esses dados.";
 
 // Hash bcrypt de um texto aleatório descartado: quando o e-mail não existe,
 // a senha é comparada com ele só pra resposta levar o mesmo tempo.

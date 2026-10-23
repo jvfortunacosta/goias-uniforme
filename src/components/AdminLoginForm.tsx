@@ -205,7 +205,8 @@ export function AdminLoginForm() {
             )}
             {/* Ainda não existe fluxo de redefinição de senha no backend. */}
             <p id="login-senha-ajuda" className="mt-1.5 text-xs text-slate-600">
-              Esqueceu a senha? Fale com o administrador para redefinir sua senha.
+              Depois de 5 tentativas erradas, o acesso fica bloqueado por 15 minutos. Esqueceu a
+              senha? Fale com o administrador para redefinir sua senha.
             </p>
           </div>
 
