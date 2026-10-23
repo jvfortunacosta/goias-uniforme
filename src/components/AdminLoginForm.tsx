@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { destinoAposLogin } from "@/lib/redirecionamento";
 
 type Campo = "email" | "senha";
 
@@ -76,7 +77,7 @@ export function AdminLoginForm() {
         return;
       }
 
-      router.push(searchParams.get("from") || data?.redirectPara || "/admin");
+      router.push(destinoAposLogin(searchParams.get("from"), data?.redirectPara || "/admin"));
       router.refresh();
     } catch {
       setErroServidor("Falha de conexão. Confira a internet e tente novamente.");
