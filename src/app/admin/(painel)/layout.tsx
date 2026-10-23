@@ -1,28 +1,20 @@
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { PageTransition } from "@/components/PageTransition";
 import { getAdminSession } from "@/lib/auth";
-import { primeiraSecaoPermitida } from "@/lib/adminAcesso";
 
-export default async function PainelLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   const session = await getAdminSession();
-  const homeHref = session
-    ? primeiraSecaoPermitida(session.isMaster, session.permissoes)
-    : "/admin/login";
 
   return (
-    <div>
+    <div className="min-[900px]:pl-64 print:pl-0">
       <AdminSidebar
         isMaster={session?.isMaster ?? false}
         permissoes={session?.permissoes ?? []}
-        homeHref={homeHref}
+        nome={session?.nome ?? ""}
       />
-      <div className="mx-auto max-w-7xl px-6 py-8">
+      <main id="conteudo" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 focus:outline-none sm:px-6">
         <PageTransition>{children}</PageTransition>
-      </div>
+      </main>
     </div>
   );
 }

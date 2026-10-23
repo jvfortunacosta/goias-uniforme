@@ -192,7 +192,7 @@ export function PedidosAdminLista({
         </div>
       ) : (
         <>
-          <div className="hidden rounded-xl border border-slate-200 bg-white shadow-sm md:block">
+          <div className="hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:block">
             <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
@@ -252,7 +252,7 @@ export function PedidosAdminLista({
             </table>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-3 lg:hidden">
             {visiveis.map((compra) => {
               const p = compra.principal;
               return (

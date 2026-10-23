@@ -263,17 +263,17 @@ export function SeletivaAdminLista({
         />
       ) : (
         <>
-          <div className="hidden rounded-lg border border-slate-200 bg-white md:block">
+          <div className="hidden rounded-lg border border-slate-200 bg-white lg:block">
             <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
-                  <th scope="col" className="px-2 py-3 lg:px-3">Nome</th>
-                  <th scope="col" className="w-24 px-2 py-3 lg:w-32 lg:px-3">Idade</th>
-                  <th scope="col" className="w-[4.5rem] px-2 py-3 lg:w-20 lg:px-3">Altura</th>
-                  <th scope="col" className="w-[4.5rem] px-2 py-3 lg:w-20 lg:px-3">Peso</th>
-                  <th scope="col" className="w-[15%] px-2 py-3 lg:px-3">Cidade</th>
-                  <th scope="col" className="w-28 px-2 py-3 lg:w-32 lg:px-3">Status</th>
-                  <th scope="col" className="w-[6.75rem] px-2 py-3 text-right lg:px-3">
+                  <th scope="col" className="px-2 py-3 xl:px-3">Nome</th>
+                  <th scope="col" className="w-24 px-2 py-3 xl:w-32 xl:px-3">Idade</th>
+                  <th scope="col" className="w-[4.5rem] px-2 py-3 xl:w-20 xl:px-3">Altura</th>
+                  <th scope="col" className="w-[4.5rem] px-2 py-3 xl:w-20 xl:px-3">Peso</th>
+                  <th scope="col" className="w-[15%] px-2 py-3 xl:px-3">Cidade</th>
+                  <th scope="col" className="w-28 px-2 py-3 xl:w-32 xl:px-3">Status</th>
+                  <th scope="col" className="w-[6.75rem] px-2 py-3 text-right xl:px-3">
                     <span className="sr-only">Ações</span>
                   </th>
                 </tr>
@@ -285,7 +285,7 @@ export function SeletivaAdminLista({
                     onClick={() => setAberto(atleta)}
                     className="cursor-pointer border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50"
                   >
-                    <td className="px-2 py-3 lg:px-3">
+                    <td className="px-2 py-3 xl:px-3">
                       <div className="flex items-start gap-1">
                         <button
                           type="button"
@@ -301,20 +301,20 @@ export function SeletivaAdminLista({
                       </div>
                       <MaisTentativas atleta={atleta} />
                     </td>
-                    <td className="px-2 py-3 tabular-nums text-slate-600 lg:px-3">
+                    <td className="px-2 py-3 tabular-nums text-slate-600 xl:px-3">
                       <Idade atleta={atleta} />
                     </td>
-                    <td className="whitespace-nowrap px-2 py-3 tabular-nums text-slate-600 lg:px-3">
+                    <td className="whitespace-nowrap px-2 py-3 tabular-nums text-slate-600 xl:px-3">
                       {atleta.principal.alturaCm} cm
                     </td>
-                    <td className="whitespace-nowrap px-2 py-3 tabular-nums text-slate-600 lg:px-3">
+                    <td className="whitespace-nowrap px-2 py-3 tabular-nums text-slate-600 xl:px-3">
                       {atleta.principal.pesoKg} kg
                     </td>
-                    <td className="truncate px-2 py-3 text-slate-600 lg:px-3">{atleta.principal.cidade}</td>
-                    <td className="px-2 py-3 lg:px-3">
+                    <td className="truncate px-2 py-3 text-slate-600 xl:px-3">{atleta.principal.cidade}</td>
+                    <td className="px-2 py-3 xl:px-3">
                       <SeloStatus status={atleta.status} />
                     </td>
-                    <td className="px-2 py-3 text-right lg:px-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-2 py-3 text-right xl:px-3" onClick={(e) => e.stopPropagation()}>
                       {acoes(atleta)}
                     </td>
                   </tr>
@@ -323,7 +323,7 @@ export function SeletivaAdminLista({
             </table>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-3 lg:hidden">
             {visiveis.map((atleta) => (
               <li
                 key={atleta.principal.id}
