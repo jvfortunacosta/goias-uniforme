@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "postinstall": "prisma generate",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "test:seguranca": "node --env-file-if-exists=.env --import tsx --test tests/seguranca/*.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
