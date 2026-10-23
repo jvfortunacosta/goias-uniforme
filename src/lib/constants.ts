@@ -45,3 +45,10 @@ export const CATEGORIAS_PRODUTO = [
 export function rotuloCategoria(valor: string) {
   return CATEGORIAS_PRODUTO.find((c) => c.valor === valor)?.label ?? valor;
 }
+
+// Seções do admin agrupadas como no menu (usado nas permissões de usuário).
+export const GRUPOS_SECOES_ADMIN = [
+  { titulo: "Loja", chaves: ["pedidos", "produtos", "producao", "config"] },
+  { titulo: "Seletiva", chaves: ["seletiva"] },
+  { titulo: "Conteúdo", chaves: ["noticias", "videos", "agenda"] },
+] as const;

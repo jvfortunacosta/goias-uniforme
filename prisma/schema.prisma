@@ -113,6 +113,7 @@ model AdminUser {
   isMaster         Boolean   @default(false)
   permissoes       String[]  @default([])
   criadoEm         DateTime  @default(now())
+  ultimoAcessoEm   DateTime?
   tentativasFalhas Int       @default(0)
   bloqueadoAte     DateTime?
 }
@@ -194,4 +195,17 @@ model InscricaoSeletiva {
 
   @@index([statusPagamento])
   @@index([mercadopagoPaymentId])
+}
+
+// Registro de ações do admin (quem excluiu, quem reabriu, etc.).
+model AdminLog {
+  id           String   @id @default(cuid())
+  criadoEm     DateTime @default(now())
+  usuarioId    String?
+  usuarioNome  String
+  usuarioEmail String
+  acao         String
+  descricao    String
+
+  @@index([criadoEm])
 }

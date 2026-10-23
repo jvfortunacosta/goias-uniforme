@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { descreverAcesso, registrarAcao } from "@/lib/adminLog";
 import { SECOES_ADMIN } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -57,5 +58,9 @@ export async function POST(req: NextRequest) {
     },
     select: { id: true, email: true, nome: true, isMaster: true, permissoes: true, criadoEm: true },
   });
+  await registrarAcao(
+    "usuario.criar",
+    `Criou o usuário ${usuario.nome} (${usuario.email}), acesso: ${descreverAcesso(usuario.isMaster, usuario.permissoes)}`
+  );
   return NextResponse.json(usuario);
 }

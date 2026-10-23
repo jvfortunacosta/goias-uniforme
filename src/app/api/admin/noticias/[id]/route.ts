@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { registrarAcao } from "@/lib/adminLog";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  await prisma.noticia.delete({ where: { id } });
+  const removida = await prisma.noticia.delete({ where: { id } });
+  await registrarAcao("noticia.excluir", `Excluiu a notícia "${removida.titulo}"`);
   return NextResponse.json({ ok: true });
 }

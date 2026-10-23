@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { descreverAcesso, registrarAcao } from "@/lib/adminLog";
 import { SECOES_ADMIN } from "@/lib/constants";
 import { getAdminSession } from "@/lib/auth";
 
@@ -76,6 +77,17 @@ export async function PUT(
     data,
     select: { id: true, email: true, nome: true, isMaster: true, permissoes: true, criadoEm: true },
   });
+  const mudancas = [
+    alvo.isMaster !== usuario.isMaster || alvo.permissoes.join() !== usuario.permissoes.join()
+      ? `acesso: ${descreverAcesso(usuario.isMaster, usuario.permissoes)}`
+      : null,
+    parsed.data.senha ? "senha redefinida" : null,
+    alvo.email !== usuario.email ? `e-mail: ${usuario.email}` : null,
+  ].filter(Boolean);
+  await registrarAcao(
+    "usuario.editar",
+    `Editou o usuário ${usuario.nome}${mudancas.length ? ` (${mudancas.join("; ")})` : ""}`
+  );
   return NextResponse.json(usuario);
 }
 
@@ -107,5 +119,6 @@ export async function DELETE(
   }
 
   await prisma.adminUser.delete({ where: { id } });
+  await registrarAcao("usuario.excluir", `Excluiu o usuário ${alvo.nome} (${alvo.email})`);
   return NextResponse.json({ ok: true });
 }

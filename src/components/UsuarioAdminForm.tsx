@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { SECOES_ADMIN } from "@/lib/constants";
+import Link from "next/link";
+import { GRUPOS_SECOES_ADMIN, SECOES_ADMIN } from "@/lib/constants";
 
 export type UsuarioFormData = {
   id?: string;
@@ -80,57 +81,69 @@ export function UsuarioAdminForm({ usuarioInicial }: { usuarioInicial?: UsuarioF
     }
   }
 
+  const campo =
+    "min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20";
+  const rotulo = Object.fromEntries(SECOES_ADMIN.map((s) => [s.chave, s.label]));
+
   return (
-    <form onSubmit={handleSubmit} className="max-w-lg space-y-4">
+    <form onSubmit={handleSubmit} className="max-w-2xl space-y-4">
       <div>
-        <label className="mb-1 block text-sm font-medium">Nome</label>
+        <label htmlFor="usuario-nome" className="mb-1 block text-sm font-medium">Nome</label>
         <input
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+          id="usuario-nome"
+          autoComplete="off"
+          className={campo}
           value={form.nome}
           onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium">E-mail</label>
+        <label htmlFor="usuario-email" className="mb-1 block text-sm font-medium">E-mail</label>
         <input
+          id="usuario-email"
           type="email"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+          autoComplete="off"
+          className={campo}
           value={form.email}
           onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium">
+        <label htmlFor="usuario-senha" className="mb-1 block text-sm font-medium">
           {editando ? "Nova senha (opcional)" : "Senha"}
         </label>
         <div className="flex gap-2">
           <input
+            id="usuario-senha"
             type="text"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            autoComplete="new-password"
+            className={campo}
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
             placeholder={editando ? "Deixe em branco pra manter a atual" : ""}
+            aria-describedby={senhaGerada ? "usuario-senha-aviso" : undefined}
           />
           <button
             type="button"
             onClick={gerarSenha}
-            className="shrink-0 rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"
+            className="min-h-11 shrink-0 rounded-md border border-slate-300 bg-white px-3 text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
           >
             Gerar
           </button>
         </div>
         {senhaGerada && (
-          <p className="mt-1 text-xs text-forest-700">
+          <p id="usuario-senha-aviso" role="status" className="mt-1 text-xs text-forest-700">
             Anote essa senha agora, ela não aparece de novo depois de salvar.
           </p>
         )}
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
         <input
           type="checkbox"
+          className="h-4 w-4 accent-forest-700"
           checked={form.isMaster}
           onChange={(e) => setForm((f) => ({ ...f, isMaster: e.target.checked }))}
         />
@@ -138,36 +151,49 @@ export function UsuarioAdminForm({ usuarioInicial }: { usuarioInicial?: UsuarioF
       </label>
 
       {!form.isMaster && (
-        <div>
-          <label className="mb-1 block text-sm font-medium">Seções que esse usuário pode ver</label>
-          <div className="flex flex-wrap gap-2">
-            {SECOES_ADMIN.map((s) => (
-              <button
-                type="button"
-                key={s.chave}
-                onClick={() => togglePermissao(s.chave)}
-                className={`rounded-md border px-3 py-1.5 text-sm ${
-                  form.permissoes.includes(s.chave)
-                    ? "border-forest-700 bg-forest-700 text-white"
-                    : "border-slate-300 hover:border-forest-400"
-                }`}
-              >
-                {s.label}
-              </button>
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Seções que esse usuário pode ver</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {GRUPOS_SECOES_ADMIN.map((grupo) => (
+              <fieldset key={grupo.titulo} className="rounded-lg border border-slate-200 bg-white p-3">
+                <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-forest-700">
+                  {grupo.titulo}
+                </legend>
+                {grupo.chaves.map((chave) => (
+                  <label key={chave} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 shrink-0 accent-forest-700"
+                      checked={form.permissoes.includes(chave)}
+                      onChange={() => togglePermissao(chave)}
+                    />
+                    {rotulo[chave]}
+                  </label>
+                ))}
+              </fieldset>
             ))}
           </div>
-        </div>
+        </fieldset>
       )}
 
-      {erro && <p className="text-sm text-red-600">{erro}</p>}
+      {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
 
-      <button
-        type="submit"
-        disabled={enviando}
-        className="rounded-md bg-forest-700 px-5 py-2.5 font-heading text-sm font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 disabled:opacity-50"
-      >
-        {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Criar usuário"}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          disabled={enviando}
+          aria-busy={enviando}
+          className="min-h-11 rounded-md bg-forest-700 px-5 font-heading text-sm font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50"
+        >
+          {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Criar usuário"}
+        </button>
+        <Link
+          href="/admin/usuarios"
+          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+        >
+          Cancelar
+        </Link>
+      </div>
     </form>
   );
 }

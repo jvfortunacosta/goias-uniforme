@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { registrarAcao } from "@/lib/adminLog";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +13,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   }
 
+  const nomes = await prisma.inscricaoSeletiva.findMany({
+    where: { id: { in: parsed.data.ids }, excluidoEm: { not: null } },
+    select: { nomeCompleto: true },
+  });
   const resultado = await prisma.inscricaoSeletiva.updateMany({
     where: { id: { in: parsed.data.ids }, excluidoEm: { not: null } },
     data: { excluidoEm: null },
   });
+  if (resultado.count > 0) {
+    await registrarAcao("seletiva.restaurar", `Restaurou a inscrição de ${nomes[0]?.nomeCompleto.trim() ?? "atleta"}`);
+  }
 
   return NextResponse.json({ restauradas: resultado.count });
 }

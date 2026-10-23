@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { registrarAcao } from "@/lib/adminLog";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +24,23 @@ export async function PUT(req: NextRequest) {
     ...(mensagemEncerramento !== undefined ? { seletivaMensagemEncerramento: mensagemEncerramento } : {}),
   };
 
+  const antes = await prisma.configuracaoLoja.findUnique({ where: { id: 1 } });
   const config = await prisma.configuracaoLoja.upsert({
     where: { id: 1 },
     update: dados,
     create: { id: 1, ...dados },
   });
+  if (antes?.seletivaAberta !== config.seletivaAberta) {
+    await registrarAcao(
+      config.seletivaAberta ? "seletiva.abrir" : "seletiva.encerrar",
+      config.seletivaAberta ? "Reabriu as inscrições da seletiva" : "Encerrou as inscrições da seletiva"
+    );
+  } else if (
+    antes?.seletivaDataLimite?.getTime() !== config.seletivaDataLimite?.getTime() ||
+    antes?.seletivaMensagemEncerramento !== config.seletivaMensagemEncerramento
+  ) {
+    await registrarAcao("seletiva.configurar", "Alterou a data limite ou a mensagem de encerramento da seletiva");
+  }
 
   return NextResponse.json({
     aberta: config.seletivaAberta,

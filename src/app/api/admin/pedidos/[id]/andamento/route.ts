@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { STATUS_OPERACIONAL } from "@/lib/pedidosAgrupados";
+import { registrarAcao } from "@/lib/adminLog";
+import { codigoPedido, ROTULO_OPERACIONAL, STATUS_OPERACIONAL } from "@/lib/pedidosAgrupados";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     },
     select: { statusOperacional: true, codigoRastreio: true, statusOperacionalEm: true },
   });
+  await registrarAcao(
+    "pedido.andamento",
+    `Marcou o pedido #${codigoPedido(id)} como ${statusOperacional ? ROTULO_OPERACIONAL[statusOperacional] : "aguardando produção"}${
+      atualizado.codigoRastreio ? ` (rastreio ${atualizado.codigoRastreio})` : ""
+    }`
+  );
 
   return NextResponse.json(atualizado);
 }

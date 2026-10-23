@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { registrarAcao } from "@/lib/adminLog";
 import { getConfiguracaoLoja } from "@/lib/loja";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export async function PUT(req: NextRequest) {
 
   const { vendasAbertas, dataLimite, mensagemEncerramento } = parsed.data;
 
+  const antes = await prisma.configuracaoLoja.findUnique({ where: { id: 1 } });
   const config = await prisma.configuracaoLoja.upsert({
     where: { id: 1 },
     update: {
@@ -39,6 +41,18 @@ export async function PUT(req: NextRequest) {
       mensagemEncerramento,
     },
   });
+
+  if (antes?.vendasAbertas !== config.vendasAbertas) {
+    await registrarAcao(
+      config.vendasAbertas ? "loja.abrir" : "loja.encerrar",
+      config.vendasAbertas ? "Abriu as vendas da loja" : "Encerrou as vendas da loja"
+    );
+  } else if (
+    antes?.dataLimite?.getTime() !== config.dataLimite?.getTime() ||
+    antes?.mensagemEncerramento !== config.mensagemEncerramento
+  ) {
+    await registrarAcao("loja.configurar", "Alterou a data limite ou a mensagem de encerramento da loja");
+  }
 
   return NextResponse.json(config);
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { registrarAcao } from "@/lib/adminLog";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +25,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const nomes = await prisma.inscricaoSeletiva.findMany({
+    where: { id: { in: ids }, excluidoEm: null },
+    select: { nomeCompleto: true },
+  });
   const resultado = await prisma.inscricaoSeletiva.updateMany({
     where: { id: { in: ids }, statusPagamento: { not: "pago" }, excluidoEm: null },
     data: { excluidoEm: new Date() },
   });
+  if (resultado.count > 0) {
+    await registrarAcao(
+      "seletiva.excluir",
+      `Excluiu a inscrição de ${nomes[0]?.nomeCompleto.trim() ?? "atleta"}${resultado.count > 1 ? ` (${resultado.count} tentativas)` : ""}`
+    );
+  }
 
   return NextResponse.json({ excluidas: resultado.count });
 }

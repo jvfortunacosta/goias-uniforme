@@ -60,12 +60,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (usuario.tentativasFalhas > 0 || usuario.bloqueadoAte) {
-    await prisma.adminUser.update({
-      where: { id: usuario.id },
-      data: { tentativasFalhas: 0, bloqueadoAte: null },
-    });
-  }
+  // Login certo: zera as tentativas e guarda o último acesso.
+  await prisma.adminUser.update({
+    where: { id: usuario.id },
+    data: { tentativasFalhas: 0, bloqueadoAte: null, ultimoAcessoEm: new Date() },
+  });
 
   const token = await signAdminToken({
     sub: usuario.id,
