@@ -34,10 +34,10 @@ export default async function AdminSeletivaPage({
   ).sort((a, b) => b.tentativas[0].criadoEm.localeCompare(a.tentativas[0].criadoEm));
 
   const filtros = [
-    { valor: "todos", label: "Todos" },
-    { valor: "pago", label: `Pagos (${contagem.pago})` },
-    { valor: "pendente", label: `Aguardando pagamento (${contagem.pendente})` },
-    { valor: "recusado", label: "Recusados" },
+    { valor: "todos", label: "Todos", total: contagem.todos },
+    { valor: "pago", label: "Pagos", total: contagem.pago },
+    { valor: "pendente", label: "Aguardando", total: contagem.pendente },
+    { valor: "recusado", label: "Recusados", total: contagem.recusado },
   ];
 
   return (
@@ -61,13 +61,23 @@ export default async function AdminSeletivaPage({
           <Link
             key={f.valor}
             href={`/admin/seletiva?status=${f.valor}`}
-            className={`rounded-full border px-3 py-1.5 text-sm ${
+            aria-current={(status ?? "todos") === f.valor ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 ${
               (status ?? "todos") === f.valor
                 ? "border-forest-700 bg-forest-700 text-white"
                 : "border-slate-300 text-slate-600 hover:border-forest-400"
             }`}
           >
             {f.label}
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                (status ?? "todos") === f.valor
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {f.total}
+            </span>
           </Link>
         ))}
       </div>
