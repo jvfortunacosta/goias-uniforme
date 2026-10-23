@@ -66,6 +66,10 @@ model Pedido {
   mercadopagoRaw          Json?
   dataCriacao             DateTime     @default(now())
   dataPagamento           DateTime?
+  // Andamento depois do pagamento: em_producao, pronto, enviado ou retirado.
+  statusOperacional       String?
+  statusOperacionalEm     DateTime?
+  codigoRastreio          String?
 
   @@index([statusPedido])
   @@index([mercadopagoPaymentId])

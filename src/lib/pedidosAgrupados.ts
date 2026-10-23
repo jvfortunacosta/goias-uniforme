@@ -17,14 +17,30 @@ export function codigoPedido(id: string) {
   return id.slice(0, 8);
 }
 
+export const STATUS_OPERACIONAL = ["em_producao", "pronto", "enviado", "retirado"] as const;
+export type StatusOperacional = (typeof STATUS_OPERACIONAL)[number];
+
+export const ROTULO_OPERACIONAL: Record<StatusOperacional, string> = {
+  em_producao: "Em produção",
+  pronto: "Pronto",
+  enviado: "Enviado",
+  retirado: "Retirado",
+};
+
 export type PedidoComItens = Pedido & { itens: ItemPedido[] };
 
 export type PedidoSerializado = Omit<
   Pedido,
-  "dataCriacao" | "dataPagamento" | "mercadopagoRaw" | "qrCodePix" | "qrCodePixBase64"
+  | "dataCriacao"
+  | "dataPagamento"
+  | "statusOperacionalEm"
+  | "mercadopagoRaw"
+  | "qrCodePix"
+  | "qrCodePixBase64"
 > & {
   dataCriacao: string;
   dataPagamento: string | null;
+  statusOperacionalEm: string | null;
   itens: ItemPedido[];
 };
 
@@ -43,6 +59,7 @@ function serializar(p: PedidoComItens): PedidoSerializado {
     ...resto,
     dataCriacao: p.dataCriacao.toISOString(),
     dataPagamento: p.dataPagamento?.toISOString() ?? null,
+    statusOperacionalEm: p.statusOperacionalEm?.toISOString() ?? null,
   };
 }
 

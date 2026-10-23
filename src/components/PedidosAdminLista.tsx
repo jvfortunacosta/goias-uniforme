@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { formatCents } from "@/lib/format";
 import { formatarCpf, formatarTelefone, linkWhatsApp } from "@/lib/contato";
 import {
   codigoPedido,
   descricaoCurtaItem,
+  ROTULO_OPERACIONAL,
+  type PedidoSerializado,
+  type StatusOperacional,
   resumoItens,
   statusCompra,
   type CompraAgrupada,
@@ -239,6 +243,7 @@ export function PedidosAdminLista({
                       </td>
                       <td className="px-4 py-3">
                         <SeloStatus status={compra.status} />
+                        <RotuloAndamento compra={compra} />
                       </td>
                     </tr>
                   );
@@ -260,7 +265,10 @@ export function PedidosAdminLista({
                     >
                       {p.clienteNome}
                     </button>
-                    <SeloStatus status={compra.status} />
+                    <div className="shrink-0 text-right">
+                      <SeloStatus status={compra.status} />
+                      <RotuloAndamento compra={compra} />
+                    </div>
                   </div>
                   <p className="mt-1 line-clamp-2 text-sm text-slate-600">{resumoItens(p.itens)}</p>
                   <p className="mt-1 flex justify-between text-sm tabular-nums text-slate-600">
@@ -304,6 +312,8 @@ function PainelPedido({ compra, aoFechar }: { compra: CompraAgrupada | null; aoF
     >
       {compra && p && (
         <>
+          {compra.status === "pago" && <AndamentoPedido pedido={p} />}
+
           <SecaoPainel titulo="Cliente">
             <ItemPainel rotulo="Nome">{p.clienteNome}</ItemPainel>
             <ItemPainel rotulo="CPF">{formatarCpf(p.clienteCpf)}</ItemPainel>
@@ -408,5 +418,153 @@ function PainelPedido({ compra, aoFechar }: { compra: CompraAgrupada | null; aoF
         </>
       )}
     </PainelLateral>
+  );
+}
+
+function RotuloAndamento({ compra }: { compra: CompraAgrupada }) {
+  if (compra.status !== "pago") return null;
+  const atual = compra.principal.statusOperacional as StatusOperacional | null;
+  return (
+    <span className="mt-1 block text-xs text-slate-600">
+      {atual ? ROTULO_OPERACIONAL[atual] : "Aguardando produção"}
+    </span>
+  );
+}
+
+const ETAPAS: { valor: StatusOperacional | null; rotulo: string }[] = [
+  { valor: null, rotulo: "Aguardando produção" },
+  { valor: "em_producao", rotulo: "Em produção" },
+  { valor: "pronto", rotulo: "Pronto" },
+  { valor: "enviado", rotulo: "Enviado" },
+  { valor: "retirado", rotulo: "Retirado" },
+];
+
+const PASSOS = ["Pago", "Em produção", "Pronto", "Enviado ou retirado"];
+
+function passoAtual(status: StatusOperacional | null) {
+  if (status === "enviado" || status === "retirado") return 3;
+  if (status === "pronto") return 2;
+  if (status === "em_producao") return 1;
+  return 0;
+}
+
+function AndamentoPedido({ pedido }: { pedido: PedidoSerializado }) {
+  const router = useRouter();
+  const salvo = (pedido.statusOperacional as StatusOperacional | null) ?? null;
+  const [status, setStatus] = useState<StatusOperacional | null>(salvo);
+  const [rastreio, setRastreio] = useState(pedido.codigoRastreio ?? "");
+  const [salvando, setSalvando] = useState(false);
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
+
+  useEffect(() => {
+    setStatus(salvo);
+    setRastreio(pedido.codigoRastreio ?? "");
+  }, [pedido.id, salvo, pedido.codigoRastreio]);
+
+  const alterado =
+    status !== salvo || (status === "enviado" && rastreio.trim() !== (pedido.codigoRastreio ?? ""));
+
+  async function salvar() {
+    setSalvando(true);
+    setAviso(null);
+    try {
+      const res = await fetch(`/api/admin/pedidos/${pedido.id}/andamento`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ statusOperacional: status, codigoRastreio: rastreio.trim() || null }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAviso({ tipo: "erro", texto: data.error ?? "Não foi possível salvar. Tente novamente." });
+        return;
+      }
+      setAviso({ tipo: "ok", texto: "Andamento salvo." });
+      router.refresh();
+    } catch {
+      setAviso({ tipo: "erro", texto: "Falha de conexão. Tente novamente." });
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const passo = passoAtual(salvo);
+
+  return (
+    <SecaoPainel titulo="Andamento" lista>
+      <ol className="mb-4 grid grid-cols-4 gap-1" aria-label="Etapas do pedido">
+        {PASSOS.map((rotulo, i) => (
+          <li key={rotulo} aria-current={i === passo ? "step" : undefined} className="text-center">
+            <span
+              className={`mx-auto mb-1 block h-1.5 rounded-full ${i <= passo ? "bg-forest-700" : "bg-slate-200"}`}
+            />
+            <span className={`text-xs ${i === passo ? "font-semibold text-forest-800" : "text-slate-600"}`}>
+              {rotulo}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium text-ink">Etapa atual</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {ETAPAS.map((etapa) => {
+            const marcado = status === etapa.valor;
+            return (
+              <label
+                key={etapa.rotulo}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-forest-500 ${
+                  marcado ? "border-forest-700 bg-forest-50 font-medium text-forest-800" : "border-slate-300 text-ink hover:border-forest-400"
+                } ${etapa.valor === null ? "col-span-2" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name={`andamento-${pedido.id}`}
+                  checked={marcado}
+                  onChange={() => setStatus(etapa.valor)}
+                  className="h-4 w-4 accent-forest-700"
+                />
+                {etapa.rotulo}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {status === "enviado" && (
+        <div className="mt-3">
+          <label htmlFor={`rastreio-${pedido.id}`} className="mb-1 block text-sm font-medium text-ink">
+            Código de rastreio <span className="font-normal text-slate-600">(opcional)</span>
+          </label>
+          <input
+            id={`rastreio-${pedido.id}`}
+            value={rastreio}
+            onChange={(e) => setRastreio(e.target.value)}
+            placeholder="Ex.: AA123456789BR"
+            className="min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-sm uppercase focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
+          />
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={salvar}
+          disabled={!alterado || salvando}
+          aria-busy={salvando}
+          className="min-h-11 rounded-md bg-forest-700 px-4 text-sm font-medium text-white hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {salvando ? "Salvando..." : "Salvar andamento"}
+        </button>
+        <span role="status" className={`text-sm ${aviso?.tipo === "erro" ? "text-red-700" : "text-forest-700"}`}>
+          {aviso?.texto}
+        </span>
+      </div>
+      {pedido.statusOperacionalEm && (
+        <p className="mt-2 text-xs text-slate-600">
+          Atualizado em {formatarDataHora(pedido.statusOperacionalEm)}
+          {pedido.codigoRastreio ? ` · rastreio ${pedido.codigoRastreio}` : ""}
+        </p>
+      )}
+    </SecaoPainel>
   );
 }
