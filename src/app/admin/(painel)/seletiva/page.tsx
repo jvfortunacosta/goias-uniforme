@@ -29,6 +29,25 @@ export default async function AdminSeletivaPage({
 
   const todosAtletas = agruparPorAtleta(todasInscricoes);
   const contagem = contarPorStatus(todosAtletas);
+  const menores = todosAtletas.filter((a) => a.idade < 18);
+  const arrecadadoCents = todasInscricoes
+    .filter((i) => i.statusPagamento === "pago")
+    .reduce((total, i) => total + i.valorCents, 0);
+  const indicadores = [
+    { rotulo: "Atletas confirmados", valor: String(contagem.pago), detalhe: "pagamento aprovado" },
+    { rotulo: "Pendentes reais", valor: String(contagem.pendente), detalhe: "sem nenhum pagamento" },
+    {
+      rotulo: "Menores de idade",
+      valor: String(menores.length),
+      detalhe: `${menores.filter((a) => a.idade < 16).length} com menos de 16 anos`,
+    },
+    {
+      rotulo: "Total arrecadado",
+      valor: formatCents(arrecadadoCents),
+      detalhe: `${todasInscricoes.filter((i) => i.statusPagamento === "pago").length} pagamentos`,
+    },
+  ];
+
   const atletas = (
     filtroStatus ? todosAtletas.filter((a) => a.status === filtroStatus) : todosAtletas
   ).sort((a, b) => b.tentativas[0].criadoEm.localeCompare(a.tentativas[0].criadoEm));
@@ -55,6 +74,18 @@ export default async function AdminSeletivaPage({
       </div>
 
       <SeletivaAbertaToggle aberta={aberta} />
+
+      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {indicadores.map((ind) => (
+          <div key={ind.rotulo} className="rounded-lg border border-slate-200 bg-white p-4">
+            <dt className="text-xs font-medium text-slate-500">{ind.rotulo}</dt>
+            <dd className="mt-1 font-display text-2xl tabular-nums text-forest-700 sm:text-3xl">
+              {ind.valor}
+            </dd>
+            <dd className="mt-0.5 text-xs text-slate-500">{ind.detalhe}</dd>
+          </div>
+        ))}
+      </dl>
 
       <div className="mb-4 flex flex-wrap gap-2">
         {filtros.map((f) => (
