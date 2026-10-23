@@ -68,3 +68,22 @@ test("SEC-16: API recusa senha curta ao criar e ao trocar (antes de gravar)", { 
   });
   assert.equal(trocar.status, 400);
 });
+
+test("SEC-14 / INF-03: cabeçalhos de segurança e admin fora dos buscadores", { skip: pular }, async () => {
+  const home = await fetch(`${BASE}/`);
+  assert.equal(home.headers.get("x-powered-by"), null, "não deve anunciar Next.js");
+  const csp = home.headers.get("content-security-policy-report-only") ?? "";
+  for (const diretiva of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "base-uri 'self'"]) {
+    assert.ok(csp.includes(diretiva), `CSP sem ${diretiva}`);
+  }
+  assert.equal(home.headers.get("x-frame-options"), "DENY");
+  assert.equal(home.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(home.headers.get("x-robots-tag"), null, "o site público continua indexável");
+
+  const login = await fetch(`${BASE}/admin/login`);
+  assert.equal(login.headers.get("x-robots-tag"), "noindex, nofollow");
+  assert.match(await login.text(), /<meta name="robots" content="noindex, nofollow"/);
+
+  const api = await fetch(`${BASE}/api/admin/pedidos/export`, { redirect: "manual" });
+  assert.equal(api.headers.get("x-robots-tag"), "noindex, nofollow");
+});
