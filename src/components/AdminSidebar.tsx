@@ -50,7 +50,7 @@ export function AdminSidebar({
 
   return (
     <>
-      <div className="flex items-center gap-3 bg-forest-800 px-4 py-3">
+      <div className="flex items-center gap-3 bg-forest-800 px-4 py-3 print:hidden">
         <button
           type="button"
           onClick={() => setAberto((v) => !v)}
@@ -90,13 +90,13 @@ export function AdminSidebar({
 
       <div
         onClick={() => setAberto(false)}
-        className={`fixed inset-0 z-30 bg-ink/50 transition-opacity duration-300 ${
+        className={`fixed inset-0 z-30 bg-ink/50 transition-opacity print:hidden duration-300 ${
           aberto ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-forest-800 transition-transform duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col print:hidden bg-forest-800 transition-transform duration-300 ease-in-out ${
           aberto ? "translate-x-0" : "-translate-x-full"
         }`}
       >
