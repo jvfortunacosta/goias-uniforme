@@ -17,3 +17,10 @@ export function vendasEstaoAbertas(config: {
   if (config.dataLimite && new Date() > config.dataLimite) return false;
   return true;
 }
+
+export const MENSAGEM_SELETIVA_ENCERRADA = "As inscrições da seletiva estão encerradas.";
+
+export async function seletivaEstaAberta(): Promise<boolean> {
+  const config = await getConfiguracaoLoja();
+  return config.seletivaAberta;
+}

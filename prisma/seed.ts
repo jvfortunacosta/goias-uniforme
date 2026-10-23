@@ -139,6 +139,7 @@ async function main() {
         email: adminEmail,
         senhaHash,
         nome: "Administrador",
+        isMaster: true,
       },
     });
   } else {

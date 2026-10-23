@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { signAdminToken, ADMIN_COOKIE } from "@/lib/auth";
 import { limitarPorIp } from "@/lib/rateLimit";
+import { primeiraSecaoPermitida } from "@/lib/adminAcesso";
 
 const bodySchema = z.object({
   email: z.string().email(),
@@ -66,9 +67,18 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const token = await signAdminToken({ sub: usuario.id, email: usuario.email });
+  const token = await signAdminToken({
+    sub: usuario.id,
+    email: usuario.email,
+    nome: usuario.nome,
+    isMaster: usuario.isMaster,
+    permissoes: usuario.permissoes,
+  });
 
-  const res = NextResponse.json({ ok: true });
+  const res = NextResponse.json({
+    ok: true,
+    redirectPara: primeiraSecaoPermitida(usuario.isMaster, usuario.permissoes),
+  });
   res.cookies.set(ADMIN_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

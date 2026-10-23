@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { MENSAGEM_SELETIVA_ENCERRADA, seletivaEstaAberta } from "@/lib/loja";
 
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
   nomeCompleto: z.string().min(1),
   dataNascimento: z.string().min(1),
-  alturaCm: z.number().int().min(1),
+  alturaCm: z.number().min(1),
   pesoKg: z.number().min(1),
   cidade: z.string().min(1),
   email: z.string().email(),
@@ -21,6 +22,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  if (!(await seletivaEstaAberta())) {
+    return NextResponse.json({ error: MENSAGEM_SELETIVA_ENCERRADA }, { status: 403 });
+  }
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
@@ -32,11 +36,17 @@ export async function POST(req: NextRequest) {
 
   const data = parsed.data;
 
+  // Gente costuma digitar a altura em metros (ex: 1,75). Nenhuma altura
+  // humana em centímetros é menor que 10, então um valor abaixo disso é
+  // tratado como metro e convertido, em vez de simplesmente arredondado.
+  const alturaCm =
+    data.alturaCm < 10 ? Math.round(data.alturaCm * 100) : Math.round(data.alturaCm);
+
   const inscricao = await prisma.inscricaoSeletiva.create({
     data: {
       nomeCompleto: data.nomeCompleto,
       dataNascimento: new Date(data.dataNascimento),
-      alturaCm: data.alturaCm,
+      alturaCm,
       pesoKg: data.pesoKg,
       cidade: data.cidade,
       email: data.email,

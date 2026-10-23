@@ -44,7 +44,7 @@ export async function PUT(
     data: {
       ...parsed.data,
       imagemUrl: parsed.data.imagemUrl || null,
-      publicadoEm: new Date(parsed.data.publicadoEm),
+      publicadoEm: new Date(`${parsed.data.publicadoEm}T00:00:00-03:00`),
     },
   });
   return NextResponse.json(noticia);

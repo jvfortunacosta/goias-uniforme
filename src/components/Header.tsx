@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/agenda", label: "Agenda" },
   { href: "/seletiva", label: "Seletiva" },
+  { href: "/socio", label: "Seja Sócio" },
   { href: "/loja", label: "Loja" },
 ];
 
@@ -132,8 +133,6 @@ export function Header() {
           </nav>
         </div>
       </div>
-
-      <div className="h-[3px] bg-hash-lines bg-forest-700" />
     </header>
   );
 }

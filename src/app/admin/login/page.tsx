@@ -22,14 +22,15 @@ function LoginForm() {
       body: JSON.stringify({ email, senha }),
     });
 
+    const data = await res.json().catch(() => null);
+
     if (!res.ok) {
-      const data = await res.json().catch(() => null);
       setErro(data?.error ?? "Não foi possível entrar.");
       setEnviando(false);
       return;
     }
 
-    router.push(searchParams.get("from") || "/admin/pedidos");
+    router.push(searchParams.get("from") || data?.redirectPara || "/admin");
     router.refresh();
   }
 

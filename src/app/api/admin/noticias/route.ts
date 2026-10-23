@@ -32,7 +32,9 @@ export async function POST(req: NextRequest) {
     data: {
       ...parsed.data,
       imagemUrl: parsed.data.imagemUrl || null,
-      publicadoEm: new Date(parsed.data.publicadoEm),
+      // Mesma correção de fuso do Jogo: sem horário de Brasília explícito,
+      // uma data "YYYY-MM-DD" vira meia-noite UTC e exibe um dia antes.
+      publicadoEm: new Date(`${parsed.data.publicadoEm}T00:00:00-03:00`),
     },
   });
   return NextResponse.json(noticia);

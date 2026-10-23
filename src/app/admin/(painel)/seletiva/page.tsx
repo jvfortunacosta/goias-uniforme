@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatCents, formatDataHora } from "@/lib/format";
+import { AdminDeleteButton } from "@/components/AdminDeleteButton";
+import { SeletivaAbertaToggle } from "@/components/SeletivaAbertaToggle";
+import { seletivaEstaAberta } from "@/lib/loja";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +21,14 @@ export default async function AdminSeletivaPage({
   const { status } = await searchParams;
   const filtroStatus = status && status !== "todos" ? status : undefined;
 
-  const [inscricoes, totalPago, totalPendente] = await Promise.all([
+  const [inscricoes, totalPago, totalPendente, aberta] = await Promise.all([
     prisma.inscricaoSeletiva.findMany({
       where: filtroStatus ? { statusPagamento: filtroStatus } : undefined,
       orderBy: { criadoEm: "desc" },
     }),
     prisma.inscricaoSeletiva.count({ where: { statusPagamento: "pago" } }),
     prisma.inscricaoSeletiva.count({ where: { statusPagamento: "pendente" } }),
+    seletivaEstaAberta(),
   ]);
 
   const filtros = [
@@ -36,9 +40,19 @@ export default async function AdminSeletivaPage({
 
   return (
     <div>
-      <h1 className="mb-6 font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-        Inscrições - Seletiva
-      </h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
+          Inscrições - Seletiva
+        </h1>
+        <a
+          href={`/api/admin/seletiva/export${filtroStatus ? `?status=${filtroStatus}` : ""}`}
+          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50"
+        >
+          Exportar CSV
+        </a>
+      </div>
+
+      <SeletivaAbertaToggle aberta={aberta} />
 
       <div className="mb-4 flex flex-wrap gap-2">
         {filtros.map((f) => (
@@ -70,6 +84,7 @@ export default async function AdminSeletivaPage({
               <th className="p-3">Indicação</th>
               <th className="p-3">Inscrito em</th>
               <th className="p-3">Status</th>
+              <th className="p-3"></th>
             </tr>
           </thead>
           <tbody>
@@ -118,6 +133,14 @@ export default async function AdminSeletivaPage({
                     {STATUS_LABELS[i.statusPagamento] ?? i.statusPagamento}
                   </span>
                   <p className="mt-1 text-xs text-slate-400">{formatCents(i.valorCents)}</p>
+                </td>
+                <td className="p-3 text-right">
+                  {i.statusPagamento !== "pago" && (
+                    <AdminDeleteButton
+                      url={`/api/admin/seletiva/${i.id}`}
+                      confirmMessage={`Excluir a inscrição de "${i.nomeCompleto}"? Essa inscrição ainda não está paga.`}
+                    />
+                  )}
                 </td>
               </tr>
             ))}

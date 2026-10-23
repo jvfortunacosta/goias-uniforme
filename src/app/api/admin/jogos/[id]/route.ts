@@ -43,7 +43,9 @@ export async function PUT(
 
   const jogo = await prisma.jogo.update({
     where: { id },
-    data: { ...parsed.data, dataHora: new Date(parsed.data.dataHora) },
+    // Ver comentário equivalente em /api/admin/jogos (POST): o horário digitado
+    // é sempre de Brasília (UTC-3), não do fuso do servidor.
+    data: { ...parsed.data, dataHora: new Date(`${parsed.data.dataHora}-03:00`) },
   });
   return NextResponse.json(jogo);
 }

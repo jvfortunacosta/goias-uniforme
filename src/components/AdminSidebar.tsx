@@ -6,19 +6,29 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogoutButton } from "@/components/LogoutButton";
 
-const LINKS = [
-  { href: "/admin/pedidos", label: "Pedidos" },
-  { href: "/admin/produtos", label: "Produtos" },
-  { href: "/admin/producao", label: "Resumo de produção" },
-  { href: "/admin/config", label: "Configuração da loja" },
-  { divisor: true },
-  { href: "/admin/seletiva", label: "Seletiva" },
-  { href: "/admin/noticias", label: "Notícias" },
-  { href: "/admin/videos", label: "Vídeos" },
-  { href: "/admin/agenda", label: "Agenda" },
+const LINKS_GESTAO = [
+  { href: "/admin/pedidos", secao: "pedidos", label: "Pedidos" },
+  { href: "/admin/produtos", secao: "produtos", label: "Produtos" },
+  { href: "/admin/producao", secao: "producao", label: "Resumo de produção" },
+  { href: "/admin/config", secao: "config", label: "Configuração da loja" },
 ] as const;
 
-export function AdminSidebar() {
+const LINKS_CONTEUDO = [
+  { href: "/admin/seletiva", secao: "seletiva", label: "Seletiva" },
+  { href: "/admin/noticias", secao: "noticias", label: "Notícias" },
+  { href: "/admin/videos", secao: "videos", label: "Vídeos" },
+  { href: "/admin/agenda", secao: "agenda", label: "Agenda" },
+] as const;
+
+export function AdminSidebar({
+  isMaster,
+  permissoes,
+  homeHref,
+}: {
+  isMaster: boolean;
+  permissoes: string[];
+  homeHref: string;
+}) {
   const pathname = usePathname();
   const [aberto, setAberto] = useState(false);
 
@@ -33,6 +43,10 @@ export function AdminSidebar() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  const podeVer = (secao: string) => isMaster || permissoes.includes(secao);
+  const gestao = LINKS_GESTAO.filter((l) => podeVer(l.secao));
+  const conteudo = LINKS_CONTEUDO.filter((l) => podeVer(l.secao));
 
   return (
     <>
@@ -60,7 +74,7 @@ export function AdminSidebar() {
             }`}
           />
         </button>
-        <Link href="/admin/pedidos" className="flex items-center gap-2">
+        <Link href={homeHref} className="flex items-center gap-2">
           <Image
             src="/marca/logo-branca.png"
             alt="Escudo Goiás F.A."
@@ -100,22 +114,52 @@ export function AdminSidebar() {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
-          {LINKS.map((link, i) =>
-            "divisor" in link ? (
-              <div key={i} className="my-2 h-px bg-forest-600" />
-            ) : (
+          {gestao.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`rounded-md px-3 py-2 text-sm font-medium transition-colors duration-200 ${
+                pathname.startsWith(link.href)
+                  ? "bg-forest-700 text-pitch"
+                  : "text-chalk/70 hover:bg-forest-700 hover:text-pitch"
+              }`}
+            >
+              {link.label}
+            </Link>
+          ))}
+
+          {gestao.length > 0 && conteudo.length > 0 && (
+            <div className="my-2 h-px bg-forest-600" />
+          )}
+
+          {conteudo.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`rounded-md px-3 py-2 text-sm font-medium transition-colors duration-200 ${
+                pathname.startsWith(link.href)
+                  ? "bg-forest-700 text-pitch"
+                  : "text-chalk/70 hover:bg-forest-700 hover:text-pitch"
+              }`}
+            >
+              {link.label}
+            </Link>
+          ))}
+
+          {isMaster && (
+            <>
+              <div className="my-2 h-px bg-forest-600" />
               <Link
-                key={link.href}
-                href={link.href}
+                href="/admin/usuarios"
                 className={`rounded-md px-3 py-2 text-sm font-medium transition-colors duration-200 ${
-                  pathname.startsWith(link.href)
+                  pathname.startsWith("/admin/usuarios")
                     ? "bg-forest-700 text-pitch"
                     : "text-chalk/70 hover:bg-forest-700 hover:text-pitch"
                 }`}
               >
-                {link.label}
+                Usuários
               </Link>
-            )
+            </>
           )}
         </nav>
 

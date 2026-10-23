@@ -72,7 +72,7 @@ export async function sendSeletivaConfirmadaEmail(inscricao: InscricaoSeletiva) 
       <h1>Inscrição confirmada!</h1>
       <p>Olá ${escapeHtml(inscricao.nomeCompleto)}, sua inscrição e pagamento de ${formatCents(inscricao.valorCents)} foram confirmados.</p>
       <p><strong>Seletiva Goiás F.A. 2026</strong></p>
-      <p>Dia 21/10/2026, às 20:30 — Clube Oásis (C-197 - St. Bueno)</p>
+      <p>Dia 21/10/2026, às 20:30, no Clube Oásis (C-197 - St. Bueno)</p>
       <p>Leve chuteira society ou tênis (proibido chuteira de cravo e roupas vermelhas).</p>
       <p>Nos vemos lá!</p>
     `,

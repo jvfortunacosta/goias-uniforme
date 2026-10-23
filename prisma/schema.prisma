@@ -93,6 +93,8 @@ model ConfiguracaoLoja {
   vendasAbertas        Boolean   @default(true)
   dataLimite           DateTime?
   mensagemEncerramento String    @default("As vendas deste lote estão encerradas. Fique de olho para o próximo período de pedidos.")
+  // Liga/desliga as inscrições da seletiva (página, destaque da home e APIs).
+  seletivaAberta       Boolean   @default(false)
 }
 
 model AdminUser {
@@ -100,6 +102,10 @@ model AdminUser {
   email            String    @unique
   senhaHash        String
   nome             String
+  // Master vê e gerencia tudo, inclusive outros usuários. Contas não-master
+  // só acessam as seções listadas em permissoes.
+  isMaster         Boolean   @default(false)
+  permissoes       String[]  @default([])
   criadoEm         DateTime  @default(now())
   tentativasFalhas Int       @default(0)
   bloqueadoAte     DateTime?
