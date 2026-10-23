@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCents } from "@/lib/format";
 import {
+  formatarTelefone,
+  linkWhatsApp,
   normalizarNome,
   type AtletaSeletiva,
   type StatusAtleta,
@@ -388,13 +390,45 @@ function MaisTentativas({ atleta }: { atleta: AtletaSeletiva }) {
   );
 }
 
-function AcoesAtleta({ atleta }: { atleta: AtletaSeletiva }) {
-  if (atleta.status === "pago") return null;
+function IconeWhatsApp({ className }: { className?: string }) {
   return (
-    <AdminDeleteButton
-      url={`/api/admin/seletiva/${atleta.principal.id}`}
-      confirmMessage={`Excluir a inscrição de "${atleta.principal.nomeCompleto}"? Essa inscrição ainda não está paga.`}
-    />
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
+      <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+    </svg>
+  );
+}
+
+function BotaoWhatsApp({ atleta, comTexto = false }: { atleta: AtletaSeletiva; comTexto?: boolean }) {
+  const href = linkWhatsApp(atleta.principal.telefone, atleta.principal.nomeCompleto);
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={comTexto ? undefined : `Conversar com ${atleta.principal.nomeCompleto} no WhatsApp`}
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white text-sm font-medium text-forest-700 transition-colors hover:border-forest-400 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
+        comTexto ? "px-4" : ""
+      }`}
+    >
+      <IconeWhatsApp className="h-5 w-5" />
+      {comTexto && "WhatsApp"}
+    </a>
+  );
+}
+
+function AcoesAtleta({ atleta }: { atleta: AtletaSeletiva }) {
+  return (
+    <div className="inline-flex items-center gap-1">
+      <BotaoWhatsApp atleta={atleta} />
+      {atleta.status !== "pago" && (
+        <AdminDeleteButton
+          url={`/api/admin/seletiva/${atleta.principal.id}`}
+          confirmMessage={`Excluir a inscrição de "${atleta.principal.nomeCompleto}"? Essa inscrição ainda não está paga.`}
+        />
+      )}
+    </div>
   );
 }
 
@@ -478,9 +512,12 @@ function PainelAtleta({
               </ItemDetalhe>
               <ItemDetalhe rotulo="Telefone">
                 <a href={`tel:${i.telefone.replace(/\D/g, "")}`} className="text-forest-700 underline-offset-2 hover:underline">
-                  {i.telefone}
+                  {formatarTelefone(i.telefone)}
                 </a>
               </ItemDetalhe>
+              <div className="pt-2">
+                <BotaoWhatsApp atleta={atleta} comTexto />
+              </div>
             </SecaoDetalhe>
 
             <SecaoDetalhe titulo="Experiência">
