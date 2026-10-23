@@ -80,8 +80,7 @@ export function AdminSidebar({
 
   useEffect(() => {
     if (!aberto) return;
-    // A gaveta só fica visível quando a transição começa; foca logo depois.
-    const foco = setTimeout(() => navRef.current?.querySelector<HTMLAnchorElement>("a")?.focus(), 60);
+    const foco = setTimeout(() => navRef.current?.querySelector<HTMLAnchorElement>("a")?.focus(), 0);
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setAberto(false);
@@ -157,8 +156,10 @@ export function AdminSidebar({
           a partir de 900px fica fixa na lateral. */}
       <aside
         id="menu-admin"
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-forest-800 transition-[transform,visibility] duration-300 ease-in-out print:hidden min-[900px]:visible min-[900px]:translate-x-0 ${
-          aberto ? "visible translate-x-0" : "invisible -translate-x-full"
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-forest-800 duration-300 ease-in-out print:hidden min-[900px]:visible min-[900px]:translate-x-0 ${
+          // Abrindo: fica visível na hora (dá pra focar). Fechando: só some
+          // depois que a animação de saída termina.
+          aberto ? "visible translate-x-0 transition-transform" : "invisible -translate-x-full transition-[transform,visibility]"
         }`}
       >
         <Link
