@@ -1,15 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { celulaCsv } from "@/lib/csv";
 import { formatCents, formatDataHora } from "@/lib/format";
 
 const STATUS_VALIDOS = ["pendente", "pago", "recusado"];
-
-function csvEscape(value: string): string {
-  if (/[",\n;]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
 
 export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get("status");
@@ -39,7 +33,7 @@ export async function GET(req: NextRequest) {
     "Valor",
   ];
 
-  const linhas: string[] = [cabecalho.join(";")];
+  const linhas: string[] = [cabecalho.map(celulaCsv).join(";")];
 
   for (const i of inscricoes) {
     linhas.push(
@@ -61,7 +55,7 @@ export async function GET(req: NextRequest) {
         i.statusPagamento,
         formatCents(i.valorCents),
       ]
-        .map((v) => csvEscape(String(v)))
+        .map(celulaCsv)
         .join(";")
     );
   }

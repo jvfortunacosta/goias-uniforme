@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
+import { celulaCsv } from "@/lib/csv";
 import { carregarItensProducao, codigoPedido, ordemTamanho } from "@/lib/producao";
 
 export const dynamic = "force-dynamic";
-
-function csv(valor: string) {
-  return /[";\n]/.test(valor) ? `"${valor.replace(/"/g, '""')}"` : valor;
-}
 
 // Uma linha por peça de pedido pago, pronta pra mandar pra confecção.
 export async function GET() {
@@ -29,7 +26,7 @@ export async function GET() {
     ]),
   ];
 
-  const conteudo = "﻿" + linhas.map((l) => l.map(csv).join(";")).join("\n");
+  const conteudo = "﻿" + linhas.map((l) => l.map(celulaCsv).join(";")).join("\n");
   return new NextResponse(conteudo, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { celulaCsv } from "@/lib/csv";
 import { formatCents, formatDataHora } from "@/lib/format";
 
 const STATUS_VALIDOS = [
@@ -9,13 +10,6 @@ const STATUS_VALIDOS = [
   "pago",
   "recusado",
 ];
-
-function csvEscape(value: string): string {
-  if (/[",\n;]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
 
 export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get("status");
@@ -48,7 +42,7 @@ export async function GET(req: NextRequest) {
     "Total do pedido",
   ];
 
-  const linhas: string[] = [cabecalho.join(";")];
+  const linhas: string[] = [cabecalho.map(celulaCsv).join(";")];
 
   for (const pedido of pedidos) {
     const endereco = [
@@ -85,7 +79,7 @@ export async function GET(req: NextRequest) {
           formatCents(pedido.freteCents),
           formatCents(pedido.valorTotalCents),
         ]
-          .map((v) => csvEscape(String(v)))
+          .map(celulaCsv)
           .join(";")
       );
     }
