@@ -1,4 +1,7 @@
 import type { InscricaoSeletiva } from "@prisma/client";
+import { normalizarTelefone } from "./contato";
+
+export { formatarTelefone, linkWhatsApp, normalizarTelefone } from "./contato";
 
 // Cada nova tentativa de pagamento cria uma inscrição nova, então o mesmo
 // atleta aparece várias vezes no banco. Aqui as inscrições são agrupadas por
@@ -15,11 +18,6 @@ export function normalizarNome(nome: string) {
     .toLowerCase()
     .trim()
     .replace(/\s+/g, " ");
-}
-
-// Só os dígitos, sem o 55 do Brasil quando vier junto.
-export function normalizarTelefone(telefone: string) {
-  return telefone.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
 }
 
 export function calcularIdade(nascimento: Date, referencia: Date) {
@@ -154,22 +152,4 @@ export function contarPorStatus(atletas: AtletaSeletiva[]) {
     pendente: atletas.filter((a) => a.status === "pendente").length,
     recusado: atletas.filter((a) => a.status === "recusado").length,
   };
-}
-
-// Telefones chegam em vários formatos ("62 99999-9999", "(62)999999999",
-// "+55 62 ..."). Só normaliza para exibir e montar o link, sem tocar no banco.
-export function formatarTelefone(telefone: string) {
-  const d = normalizarTelefone(telefone).replace(/^0/, "");
-  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return telefone;
-}
-
-export function linkWhatsApp(telefone: string, nomeCompleto: string) {
-  const d = normalizarTelefone(telefone).replace(/^0/, "");
-  if (d.length !== 10 && d.length !== 11) return null;
-  const primeiroNome = nomeCompleto.trim().split(/\s+/)[0] ?? "";
-  const nome = primeiroNome.charAt(0).toUpperCase() + primeiroNome.slice(1).toLowerCase();
-  const mensagem = `Olá, ${nome}! Aqui é da equipe do Goiás F.A., sobre a sua inscrição na Seletiva 2026.`;
-  return `https://wa.me/55${d}?text=${encodeURIComponent(mensagem)}`;
 }

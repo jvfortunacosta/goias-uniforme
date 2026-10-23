@@ -11,6 +11,7 @@ import {
   type StatusAtleta,
 } from "@/lib/seletivaAtletas";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ItemPainel, PainelLateral, SecaoPainel } from "@/components/PainelLateral";
 
 type FiltroStatus = "todos" | StatusAtleta | "excluidos";
 
@@ -697,62 +698,24 @@ function PainelAtleta({
   atleta: AtletaSeletiva | null;
   aoFechar: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const focoAnterior = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (atleta && !dialog.open) {
-      focoAnterior.current = document.activeElement as HTMLElement | null;
-      dialog.showModal();
-    } else if (!atleta && dialog.open) {
-      dialog.close();
-    }
-  }, [atleta]);
-
-  function aoFecharDialog() {
-    aoFechar();
-    focoAnterior.current?.focus();
-  }
-
   const i = atleta?.principal;
-
   return (
-    <dialog
-      ref={ref}
-      onClose={aoFecharDialog}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) ref.current?.close();
-      }}
-      aria-labelledby="painel-atleta-titulo"
-      className="m-0 ml-auto h-full max-h-full w-full max-w-md bg-white p-0 shadow-xl backdrop:bg-ink/40"
+    <PainelLateral
+      aberto={atleta !== null}
+      aoFechar={aoFechar}
+      titulo={i?.nomeCompleto}
+      cabecalho={
+        atleta &&
+        i && (
+          <>
+            <SeloStatus status={atleta.status} />
+            <span>{formatCents(i.valorCents)}</span>
+          </>
+        )
+      }
     >
       {atleta && i && (
-        <div className="flex h-full flex-col">
-          <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
-            <div className="min-w-0">
-              <h2 id="painel-atleta-titulo" className="font-heading text-lg font-bold text-forest-800">
-                {i.nomeCompleto}
-              </h2>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                <SeloStatus status={atleta.status} />
-                <span>{formatCents(i.valorCents)}</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => ref.current?.close()}
-              aria-label="Fechar detalhes"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </div>
-
-          <div className="flex-1 space-y-6 overflow-y-auto p-5 text-sm">
+        <>
             {atleta.alertas.length > 0 && (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
                 <p className="flex items-center gap-2 font-semibold">
@@ -767,46 +730,46 @@ function PainelAtleta({
               </div>
             )}
 
-            <SecaoDetalhe titulo="Dados">
-              <ItemDetalhe rotulo="Idade">
+            <SecaoPainel titulo="Dados">
+              <ItemPainel rotulo="Idade">
                 <Idade atleta={atleta} /> ({formatarNascimento(i.dataNascimento)})
-              </ItemDetalhe>
-              <ItemDetalhe rotulo="Altura">{i.alturaCm} cm</ItemDetalhe>
-              <ItemDetalhe rotulo="Peso">{i.pesoKg} kg</ItemDetalhe>
-              <ItemDetalhe rotulo="Cidade">{i.cidade}</ItemDetalhe>
-            </SecaoDetalhe>
+              </ItemPainel>
+              <ItemPainel rotulo="Altura">{i.alturaCm} cm</ItemPainel>
+              <ItemPainel rotulo="Peso">{i.pesoKg} kg</ItemPainel>
+              <ItemPainel rotulo="Cidade">{i.cidade}</ItemPainel>
+            </SecaoPainel>
 
-            <SecaoDetalhe titulo="Contato">
-              <ItemDetalhe rotulo="E-mail">
+            <SecaoPainel titulo="Contato">
+              <ItemPainel rotulo="E-mail">
                 <a href={`mailto:${i.email}`} className="break-all text-forest-700 underline-offset-2 hover:underline">
                   {i.email}
                 </a>
-              </ItemDetalhe>
-              <ItemDetalhe rotulo="Telefone">
+              </ItemPainel>
+              <ItemPainel rotulo="Telefone">
                 <a href={`tel:${i.telefone.replace(/\D/g, "")}`} className="text-forest-700 underline-offset-2 hover:underline">
                   {formatarTelefone(i.telefone)}
                 </a>
-              </ItemDetalhe>
+              </ItemPainel>
               <div className="pt-2">
                 <BotaoWhatsApp atleta={atleta} comTexto />
               </div>
-            </SecaoDetalhe>
+            </SecaoPainel>
 
-            <SecaoDetalhe titulo="Experiência">
-              <ItemDetalhe rotulo="Já conhece o esporte?">
+            <SecaoPainel titulo="Experiência">
+              <ItemPainel rotulo="Já conhece o esporte?">
                 {i.conheceFutebolAmericano ? "Sim" : "Não"}
-              </ItemDetalhe>
-              <ItemDetalhe rotulo="Pratica esporte">
+              </ItemPainel>
+              <ItemPainel rotulo="Pratica esporte">
                 {i.praticaEsporte
                   ? [i.qualEsporte || "Sim", i.tempoPratica].filter(Boolean).join(" · ")
                   : "Não"}
-              </ItemDetalhe>
-              <ItemDetalhe rotulo="Indicação">
+              </ItemPainel>
+              <ItemPainel rotulo="Indicação">
                 {i.indicadoPorAtleta ? i.nomeIndicacao || "Sim" : "Não"}
-              </ItemDetalhe>
-            </SecaoDetalhe>
+              </ItemPainel>
+            </SecaoPainel>
 
-            <SecaoDetalhe
+            <SecaoPainel
               lista
               titulo={atleta.tentativas.length > 1 ? `Inscrições (${atleta.tentativas.length})` : "Inscrição"}
             >
@@ -818,38 +781,9 @@ function PainelAtleta({
                   </li>
                 ))}
               </ul>
-            </SecaoDetalhe>
-          </div>
-        </div>
+            </SecaoPainel>
+        </>
       )}
-    </dialog>
-  );
-}
-
-function SecaoDetalhe({
-  titulo,
-  children,
-  lista = false,
-}: {
-  titulo: string;
-  children: React.ReactNode;
-  lista?: boolean;
-}) {
-  return (
-    <section>
-      <h3 className="mb-2 font-heading text-xs font-bold uppercase tracking-wide text-forest-700">
-        {titulo}
-      </h3>
-      {lista ? children : <dl className="space-y-1.5">{children}</dl>}
-    </section>
-  );
-}
-
-function ItemDetalhe({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5">
-      <dt className="text-slate-500">{rotulo}</dt>
-      <dd className="text-right text-ink">{children}</dd>
-    </div>
+    </PainelLateral>
   );
 }
