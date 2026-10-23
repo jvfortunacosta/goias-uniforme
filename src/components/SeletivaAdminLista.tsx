@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { formatCents, formatDataHora } from "@/lib/format";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { formatCents } from "@/lib/format";
 import {
   normalizarNome,
   type AtletaSeletiva,
@@ -65,6 +65,7 @@ export function SeletivaAdminLista({
   );
   const [texto, setTexto] = useState(buscaInicial);
   const [busca, setBusca] = useState(buscaInicial);
+  const [aberto, setAberto] = useState<AtletaSeletiva | null>(null);
   const [ordem, setOrdem] = useState<Ordem>(
     ordemInicial in ORDENS ? (ordemInicial as Ordem) : "recentes"
   );
@@ -194,104 +195,98 @@ export function SeletivaAdminLista({
           aoVerTodos={() => setStatus("todos")}
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-left text-slate-500">
-                <th className="p-3">Nome</th>
-                <th className="p-3">Contato</th>
-                <th className="p-3">Nascimento</th>
-                <th className="p-3">Altura/Peso</th>
-                <th className="p-3">Cidade</th>
-                <th className="p-3">Já conhece?</th>
-                <th className="p-3">Pratica esporte</th>
-                <th className="p-3">Indicação</th>
-                <th className="p-3">Inscrito em</th>
-                <th className="p-3">Status</th>
-                <th className="p-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visiveis.map(({ principal: i, tentativas, status: statusAtleta }) => (
-                <tr key={i.id} className="border-b border-slate-100 align-top">
-                  <td className="p-3 font-medium">
-                    {i.nomeCompleto}
-                    {tentativas.length > 1 && (
-                      <details className="mt-1 font-normal">
-                        <summary className="cursor-pointer text-xs text-forest-700">
-                          +{tentativas.length - 1}{" "}
-                          {tentativas.length === 2 ? "tentativa" : "tentativas"}
-                        </summary>
-                        <ul className="mt-1 space-y-0.5 text-xs text-slate-500">
-                          {tentativas
-                            .filter((t) => t.id !== i.id)
-                            .map((t) => (
-                              <li key={t.id}>
-                                {formatDataHora(new Date(t.criadoEm))} ·{" "}
-                                {STATUS_LABELS[t.statusPagamento] ?? t.statusPagamento}
-                              </li>
-                            ))}
-                        </ul>
-                      </details>
-                    )}
-                  </td>
-                  <td className="p-3 text-slate-500">
-                    {i.email}
-                    <br />
-                    {i.telefone}
-                  </td>
-                  <td className="p-3 text-slate-500">
-                    {new Date(i.dataNascimento).toLocaleDateString("pt-BR", { timeZone: "UTC" })}
-                  </td>
-                  <td className="p-3 text-slate-500">
-                    {i.alturaCm}cm / {i.pesoKg}kg
-                  </td>
-                  <td className="p-3 text-slate-500">{i.cidade}</td>
-                  <td className="p-3 text-slate-500">
-                    {i.conheceFutebolAmericano ? "Sim" : "Não"}
-                  </td>
-                  <td className="p-3 text-slate-500">
-                    {i.praticaEsporte ? (
-                      <>
-                        {i.qualEsporte || "Sim"}
-                        {i.tempoPratica ? ` · ${i.tempoPratica}` : ""}
-                      </>
-                    ) : (
-                      "Não"
-                    )}
-                  </td>
-                  <td className="p-3 text-slate-500">
-                    {i.indicadoPorAtleta ? i.nomeIndicacao || "Sim" : "Não"}
-                  </td>
-                  <td className="p-3 text-slate-500">{formatDataHora(new Date(i.criadoEm))}</td>
-                  <td className="p-3">
-                    <span
-                      className={`rounded-full px-2 py-1 text-xs ${
-                        statusAtleta === "pago"
-                          ? "bg-pitch-50 text-forest-700"
-                          : statusAtleta === "recusado"
-                            ? "bg-red-50 text-red-600"
-                            : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {STATUS_LABELS[statusAtleta] ?? statusAtleta}
-                    </span>
-                    <p className="mt-1 text-xs text-slate-500">{formatCents(i.valorCents)}</p>
-                  </td>
-                  <td className="p-3 text-right">
-                    {statusAtleta !== "pago" && (
-                      <AdminDeleteButton
-                        url={`/api/admin/seletiva/${i.id}`}
-                        confirmMessage={`Excluir a inscrição de "${i.nomeCompleto}"? Essa inscrição ainda não está paga.`}
-                      />
-                    )}
-                  </td>
+        <>
+          <div className="hidden rounded-lg border border-slate-200 bg-white md:block">
+            <table className="w-full table-fixed text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
+                  <th scope="col" className="px-2 py-3 lg:px-3">Nome</th>
+                  <th scope="col" className="w-24 px-2 py-3 lg:w-32 lg:px-3">Idade</th>
+                  <th scope="col" className="w-[72px] px-2 py-3 lg:w-20 lg:px-3">Altura</th>
+                  <th scope="col" className="w-[72px] px-2 py-3 lg:w-20 lg:px-3">Peso</th>
+                  <th scope="col" className="w-[15%] px-2 py-3 lg:px-3">Cidade</th>
+                  <th scope="col" className="w-28 px-2 py-3 lg:w-32 lg:px-3">Status</th>
+                  <th scope="col" className="w-[108px] px-2 py-3 text-right lg:px-3">
+                    <span className="sr-only">Ações</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {visiveis.map((atleta) => (
+                  <tr
+                    key={atleta.principal.id}
+                    onClick={() => setAberto(atleta)}
+                    className="cursor-pointer border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50"
+                  >
+                    <td className="px-2 py-3 lg:px-3">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAberto(atleta);
+                        }}
+                        className="line-clamp-2 max-w-full break-words rounded text-left font-medium text-ink hover:text-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+                      >
+                        {atleta.principal.nomeCompleto}
+                      </button>
+                      <MaisTentativas atleta={atleta} />
+                    </td>
+                    <td className="px-2 py-3 tabular-nums text-slate-600 lg:px-3">
+                      <Idade atleta={atleta} />
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-3 tabular-nums text-slate-600 lg:px-3">
+                      {atleta.principal.alturaCm} cm
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-3 tabular-nums text-slate-600 lg:px-3">
+                      {atleta.principal.pesoKg} kg
+                    </td>
+                    <td className="truncate px-2 py-3 text-slate-600 lg:px-3">{atleta.principal.cidade}</td>
+                    <td className="px-2 py-3 lg:px-3">
+                      <SeloStatus status={atleta.status} />
+                    </td>
+                    <td className="px-2 py-3 text-right lg:px-3" onClick={(e) => e.stopPropagation()}>
+                      <AcoesAtleta atleta={atleta} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="space-y-3 md:hidden">
+            {visiveis.map((atleta) => (
+              <li
+                key={atleta.principal.id}
+                className="relative rounded-lg border border-slate-200 bg-white p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setAberto(atleta)}
+                      className="block max-w-full truncate text-left font-medium text-ink after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-forest-500"
+                    >
+                      {atleta.principal.nomeCompleto}
+                    </button>
+                    <MaisTentativas atleta={atleta} />
+                  </div>
+                  <SeloStatus status={atleta.status} />
+                </div>
+                <p className="mt-2 text-sm tabular-nums text-slate-600">
+                  <Idade atleta={atleta} /> · {atleta.principal.alturaCm} cm ·{" "}
+                  {atleta.principal.pesoKg} kg
+                </p>
+                <p className="truncate text-sm text-slate-600">{atleta.principal.cidade}</p>
+                <div className="relative z-10 mt-3 flex justify-end">
+                  <AcoesAtleta atleta={atleta} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
+
+      <PainelAtleta atleta={aberto} aoFechar={() => setAberto(null)} />
     </div>
   );
 }
@@ -338,6 +333,214 @@ function EstadoVazio({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+const dataHoraCurta = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
+
+function formatarDataHora(iso: string) {
+  return dataHoraCurta.format(new Date(iso));
+}
+
+function formatarNascimento(iso: string) {
+  return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" });
+}
+
+function SeloStatus({ status }: { status: string }) {
+  const cores =
+    status === "pago"
+      ? "bg-pitch-50 text-forest-700"
+      : status === "recusado"
+        ? "bg-red-50 text-red-700"
+        : "bg-amber-50 text-amber-800";
+  return (
+    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${cores}`}>
+      {status === "pendente" ? "Aguardando" : (STATUS_LABELS[status] ?? status)}
+    </span>
+  );
+}
+
+function Idade({ atleta }: { atleta: AtletaSeletiva }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <span className="whitespace-nowrap">{atleta.idade} anos</span>
+      {atleta.idade < 18 && (
+        <span className="rounded bg-sky-50 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sky-800">
+          Menor
+        </span>
+      )}
+    </span>
+  );
+}
+
+function MaisTentativas({ atleta }: { atleta: AtletaSeletiva }) {
+  const extras = atleta.tentativas.length - 1;
+  if (extras < 1) return null;
+  return (
+    <span className="mt-0.5 block text-xs text-slate-500">
+      +{extras} {extras === 1 ? "tentativa" : "tentativas"}
+    </span>
+  );
+}
+
+function AcoesAtleta({ atleta }: { atleta: AtletaSeletiva }) {
+  if (atleta.status === "pago") return null;
+  return (
+    <AdminDeleteButton
+      url={`/api/admin/seletiva/${atleta.principal.id}`}
+      confirmMessage={`Excluir a inscrição de "${atleta.principal.nomeCompleto}"? Essa inscrição ainda não está paga.`}
+    />
+  );
+}
+
+function PainelAtleta({
+  atleta,
+  aoFechar,
+}: {
+  atleta: AtletaSeletiva | null;
+  aoFechar: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const focoAnterior = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (atleta && !dialog.open) {
+      focoAnterior.current = document.activeElement as HTMLElement | null;
+      dialog.showModal();
+    } else if (!atleta && dialog.open) {
+      dialog.close();
+    }
+  }, [atleta]);
+
+  function aoFecharDialog() {
+    aoFechar();
+    focoAnterior.current?.focus();
+  }
+
+  const i = atleta?.principal;
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={aoFecharDialog}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) ref.current?.close();
+      }}
+      aria-labelledby="painel-atleta-titulo"
+      className="m-0 ml-auto h-full max-h-full w-full max-w-md bg-white p-0 shadow-xl backdrop:bg-ink/40"
+    >
+      {atleta && i && (
+        <div className="flex h-full flex-col">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
+            <div className="min-w-0">
+              <h2 id="painel-atleta-titulo" className="font-heading text-lg font-bold text-forest-800">
+                {i.nomeCompleto}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                <SeloStatus status={atleta.status} />
+                <span>{formatCents(i.valorCents)}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => ref.current?.close()}
+              aria-label="Fechar detalhes"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-6 overflow-y-auto p-5 text-sm">
+            <SecaoDetalhe titulo="Dados">
+              <ItemDetalhe rotulo="Idade">
+                <Idade atleta={atleta} /> ({formatarNascimento(i.dataNascimento)})
+              </ItemDetalhe>
+              <ItemDetalhe rotulo="Altura">{i.alturaCm} cm</ItemDetalhe>
+              <ItemDetalhe rotulo="Peso">{i.pesoKg} kg</ItemDetalhe>
+              <ItemDetalhe rotulo="Cidade">{i.cidade}</ItemDetalhe>
+            </SecaoDetalhe>
+
+            <SecaoDetalhe titulo="Contato">
+              <ItemDetalhe rotulo="E-mail">
+                <a href={`mailto:${i.email}`} className="break-all text-forest-700 underline-offset-2 hover:underline">
+                  {i.email}
+                </a>
+              </ItemDetalhe>
+              <ItemDetalhe rotulo="Telefone">
+                <a href={`tel:${i.telefone.replace(/\D/g, "")}`} className="text-forest-700 underline-offset-2 hover:underline">
+                  {i.telefone}
+                </a>
+              </ItemDetalhe>
+            </SecaoDetalhe>
+
+            <SecaoDetalhe titulo="Experiência">
+              <ItemDetalhe rotulo="Já conhece o esporte?">
+                {i.conheceFutebolAmericano ? "Sim" : "Não"}
+              </ItemDetalhe>
+              <ItemDetalhe rotulo="Pratica esporte">
+                {i.praticaEsporte
+                  ? [i.qualEsporte || "Sim", i.tempoPratica].filter(Boolean).join(" · ")
+                  : "Não"}
+              </ItemDetalhe>
+              <ItemDetalhe rotulo="Indicação">
+                {i.indicadoPorAtleta ? i.nomeIndicacao || "Sim" : "Não"}
+              </ItemDetalhe>
+            </SecaoDetalhe>
+
+            <SecaoDetalhe
+              lista
+              titulo={atleta.tentativas.length > 1 ? `Inscrições (${atleta.tentativas.length})` : "Inscrição"}
+            >
+              <ul className="space-y-2">
+                {atleta.tentativas.map((t) => (
+                  <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-3 py-2">
+                    <span className="tabular-nums text-slate-700">{formatarDataHora(t.criadoEm)}</span>
+                    <SeloStatus status={t.statusPagamento} />
+                  </li>
+                ))}
+              </ul>
+            </SecaoDetalhe>
+          </div>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+function SecaoDetalhe({
+  titulo,
+  children,
+  lista = false,
+}: {
+  titulo: string;
+  children: React.ReactNode;
+  lista?: boolean;
+}) {
+  return (
+    <section>
+      <h3 className="mb-2 font-heading text-xs font-bold uppercase tracking-wide text-forest-700">
+        {titulo}
+      </h3>
+      {lista ? children : <dl className="space-y-1.5">{children}</dl>}
+    </section>
+  );
+}
+
+function ItemDetalhe({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5">
+      <dt className="text-slate-500">{rotulo}</dt>
+      <dd className="text-right text-ink">{children}</dd>
     </div>
   );
 }
