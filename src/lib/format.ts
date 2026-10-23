@@ -34,8 +34,13 @@ export function formatCents(cents: number): string {
   });
 }
 
+// Data e hora no horário de Brasília, sem segundos: "23/10/2026, 14:05".
 export function formatDataHora(data: Date): string {
-  return data.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  return data.toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Sao_Paulo",
+  });
 }
 
 export function toDatetimeLocalValue(data: Date): string {

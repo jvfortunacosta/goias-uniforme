@@ -11,7 +11,8 @@ export default async function HomePage() {
 
   const [noticias, videos, proximosJogos, seletivaAberta] = await Promise.all([
     prisma.noticia.findMany({
-      where: { ativo: true },
+      // Data futura = agendada: só aparece quando a data chegar.
+      where: { ativo: true, publicadoEm: { lte: agora } },
       orderBy: { publicadoEm: "desc" },
       take: 3,
     }),
@@ -89,7 +90,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section className="mx-auto max-w-6xl px-4 py-14">
+      <section id="noticias" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
         <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-forest-700">
           Notícias em destaque
         </h2>
@@ -100,7 +101,7 @@ export default async function HomePage() {
             {noticias.map((noticia) => (
               <article
                 key={noticia.id}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-md"
               >
                 {noticia.imagemUrl && (
                   <div className="h-64 w-full overflow-hidden bg-slate-100">
@@ -113,13 +114,21 @@ export default async function HomePage() {
                   </div>
                 )}
                 <div className="p-4">
-                  <p className="text-xs text-slate-400">
-                    {formatDataHora(noticia.publicadoEm)}
+                  <p className="text-xs text-slate-600">
+                    {noticia.publicadoEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
                   </p>
                   <h3 className="mt-1 font-heading font-bold uppercase tracking-wide text-forest-800">
-                    {noticia.titulo}
+                    <Link
+                      href={`/noticias/${noticia.id}`}
+                      className="after:absolute after:inset-0 group-hover:text-forest-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-forest-500"
+                    >
+                      {noticia.titulo}
+                    </Link>
                   </h3>
                   <p className="mt-2 text-sm text-slate-600">{noticia.resumo}</p>
+                  <p aria-hidden="true" className="mt-3 text-sm font-medium text-forest-700">
+                    Ler notícia →
+                  </p>
                 </div>
               </article>
             ))}
