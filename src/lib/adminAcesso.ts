@@ -27,8 +27,9 @@ const SEGMENTO_PARA_SECAO: Record<string, string> = {
 };
 
 // Rotas que qualquer admin autenticado pode usar, independente de permissão
-// por seção (ex: upload de imagem é usado tanto por Produtos quanto Notícias).
-const SEGMENTOS_LIVRES = new Set(["upload"]);
+// por seção (ex: upload de imagem é usado tanto por Produtos quanto Notícias;
+// sair precisa funcionar pra qualquer conta, inclusive as restritas).
+const SEGMENTOS_LIVRES = new Set(["upload", "logout"]);
 
 export function secaoDoCaminho(primeiroSegmento: string): string | null {
   if (SEGMENTOS_LIVRES.has(primeiroSegmento)) return null;
