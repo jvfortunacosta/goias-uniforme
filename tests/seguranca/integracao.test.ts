@@ -51,3 +51,20 @@ test("SEC-15: e-mail inexistente recebe a mensagem única e leva o tempo do bcry
   // bcrypt com custo 10 leva dezenas de ms; antes, e-mail inexistente respondia na hora.
   assert.ok(duracao > 25, `resposta rápida demais (${duracao.toFixed(0)} ms)`);
 });
+
+test("SEC-16: API recusa senha curta ao criar e ao trocar (antes de gravar)", { skip: pular }, async () => {
+  const token = await tokenTemporario([], true);
+  const headers = { "Content-Type": "application/json", cookie: `admin_session=${token}` };
+  const criar = await fetch(`${BASE}/api/admin/usuarios`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ email: "teste@exemplo.invalid", nome: "Teste", senha: "curta123", isMaster: false, permissoes: ["seletiva"] }),
+  });
+  assert.equal(criar.status, 400);
+  const trocar = await fetch(`${BASE}/api/admin/usuarios/id-que-nao-existe`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ email: "teste@exemplo.invalid", nome: "Teste", senha: "curta123", isMaster: false, permissoes: ["seletiva"] }),
+  });
+  assert.equal(trocar.status, 400);
+});

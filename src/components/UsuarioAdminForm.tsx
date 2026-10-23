@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { GRUPOS_SECOES_ADMIN, SECOES_ADMIN } from "@/lib/constants";
+import { gerarSenhaAleatoria, MENSAGEM_SENHA_CURTA, SENHA_MINIMA } from "@/lib/senha";
 
 export type UsuarioFormData = {
   id?: string;
@@ -35,7 +36,7 @@ export function UsuarioAdminForm({ usuarioInicial }: { usuarioInicial?: UsuarioF
   }
 
   function gerarSenha() {
-    const gerada = Math.random().toString(36).slice(-10) + Math.ceil(Math.random() * 9);
+    const gerada = gerarSenhaAleatoria();
     setSenha(gerada);
     setSenhaGerada(gerada);
   }
@@ -48,8 +49,8 @@ export function UsuarioAdminForm({ usuarioInicial }: { usuarioInicial?: UsuarioF
       setErro("Preencha e-mail e nome.");
       return;
     }
-    if (!editando && senha.length < 6) {
-      setErro("A senha precisa ter pelo menos 6 caracteres.");
+    if ((!editando || senha) && senha.length < SENHA_MINIMA) {
+      setErro(MENSAGEM_SENHA_CURTA);
       return;
     }
     if (!form.isMaster && form.permissoes.length === 0) {

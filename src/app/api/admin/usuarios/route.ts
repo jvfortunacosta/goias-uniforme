@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { senhaAdminSchema } from "@/lib/senhaSchema";
 import { prisma } from "@/lib/prisma";
 import { descreverAcesso, registrarAcao } from "@/lib/adminLog";
 import { SECOES_ADMIN } from "@/lib/constants";
@@ -27,7 +28,7 @@ export async function GET() {
 const bodySchema = z.object({
   email: z.string().email(),
   nome: z.string().min(1),
-  senha: z.string().min(6),
+  senha: senhaAdminSchema,
   isMaster: z.boolean(),
   permissoes: z.array(z.enum(CHAVES_VALIDAS as [string, ...string[]])),
 });
