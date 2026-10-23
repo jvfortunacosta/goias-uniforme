@@ -43,7 +43,7 @@ export default async function AdminSeletivaPage({
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
+        <h1 className="min-w-0 break-words font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
           Inscrições - Seletiva
         </h1>
         <a

@@ -85,11 +85,16 @@ function etapaInicial(retorno?: RetornoCheckout): Etapa {
   };
 }
 
+// Respeita quem pediu pro sistema reduzir movimento.
+function rolagem(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
 function classeInput(invalido = false) {
   return `min-h-11 w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm shadow-sm transition-colors duration-150 placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
     invalido
       ? "border-red-600 focus:border-red-600 focus:ring-red-600/20"
-      : "border-slate-300 focus:border-forest-500 focus:ring-forest-500/15"
+      : "border-slate-400 focus:border-forest-500 focus:ring-forest-500/15"
   }`;
 }
 const labelClass = "mb-1.5 block text-sm font-medium text-ink";
@@ -249,7 +254,7 @@ function ToggleSimNao({
       aria-labelledby={rotuloId}
       aria-describedby={erroId}
       className={`inline-flex rounded-lg border bg-slate-50 p-1 ${
-        erroId ? "border-red-600" : "border-slate-300"
+        erroId ? "border-red-600" : "border-slate-400"
       }`}
     >
       {(["sim", "nao"] as const).map((opcao, indice) => (
@@ -291,7 +296,7 @@ export function SeletivaForm({ retorno }: { retorno?: RetornoCheckout }) {
   }, [focarResumo]);
 
   useEffect(() => {
-    if (retorno) topoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (retorno) topoRef.current?.scrollIntoView({ behavior: rolagem(), block: "start" });
   }, [retorno]);
 
   async function pagarPeloMercadoPago(inscricaoId: string) {
@@ -374,7 +379,7 @@ export function SeletivaForm({ retorno }: { retorno?: RetornoCheckout }) {
 
   function irParaCampo(chave: CampoValidado) {
     const el = document.getElementById(IDS_CAMPOS[chave]);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.scrollIntoView({ behavior: rolagem(), block: "center" });
     el?.focus({ preventScroll: true });
   }
 

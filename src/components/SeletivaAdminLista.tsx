@@ -223,7 +223,7 @@ export function SeletivaAdminLista({
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               placeholder="Nome, e-mail ou telefone"
-              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
+              className="min-h-11 w-full rounded-lg border border-slate-400 bg-white pl-9 pr-3 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             />
           </div>
         </div>
@@ -235,7 +235,7 @@ export function SeletivaAdminLista({
             id="ordem-seletiva"
             value={ordem}
             onChange={(e) => setOrdem(e.target.value as Ordem)}
-            className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20 sm:w-56"
+            className="min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20 sm:w-56"
           >
             {Object.entries(ORDENS).map(([chave, o]) => (
               <option key={chave} value={chave}>
@@ -268,11 +268,11 @@ export function SeletivaAdminLista({
                 <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
                   <th scope="col" className="px-2 py-3 lg:px-3">Nome</th>
                   <th scope="col" className="w-24 px-2 py-3 lg:w-32 lg:px-3">Idade</th>
-                  <th scope="col" className="w-[72px] px-2 py-3 lg:w-20 lg:px-3">Altura</th>
-                  <th scope="col" className="w-[72px] px-2 py-3 lg:w-20 lg:px-3">Peso</th>
+                  <th scope="col" className="w-[4.5rem] px-2 py-3 lg:w-20 lg:px-3">Altura</th>
+                  <th scope="col" className="w-[4.5rem] px-2 py-3 lg:w-20 lg:px-3">Peso</th>
                   <th scope="col" className="w-[15%] px-2 py-3 lg:px-3">Cidade</th>
                   <th scope="col" className="w-28 px-2 py-3 lg:w-32 lg:px-3">Status</th>
-                  <th scope="col" className="w-[108px] px-2 py-3 text-right lg:px-3">
+                  <th scope="col" className="w-[6.75rem] px-2 py-3 text-right lg:px-3">
                     <span className="sr-only">Ações</span>
                   </th>
                 </tr>
