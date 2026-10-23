@@ -19,7 +19,7 @@ export function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={saindo}
-      className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-chalk/80 transition hover:text-pitch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pitch disabled:opacity-60"
+      className="-ml-2 inline-flex min-h-11 min-w-11 items-center rounded-md px-2 text-sm font-medium text-chalk/80 transition hover:text-pitch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pitch disabled:opacity-60"
     >
       {saindo ? "Saindo..." : "Sair"}
     </button>

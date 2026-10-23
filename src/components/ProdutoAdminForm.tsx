@@ -120,7 +120,7 @@ export function ProdutoAdminForm({
           <label htmlFor="produto-nome" className="mb-1 block text-sm font-medium">Nome</label>
           <input
             id="produto-nome"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.nome}
             onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
           />
@@ -152,7 +152,7 @@ export function ProdutoAdminForm({
         <label htmlFor="produto-descricao" className="mb-1 block text-sm font-medium">Descrição</label>
         <textarea
           id="produto-descricao"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+          className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
           rows={3}
           value={form.descricao}
           onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))}
@@ -165,7 +165,7 @@ export function ProdutoAdminForm({
           <input
             id="produto-preco"
             inputMode="decimal"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={precoTexto}
             onChange={(e) => setPrecoTexto(e.target.value)}
             placeholder="155,00"
@@ -175,7 +175,7 @@ export function ProdutoAdminForm({
           <label htmlFor="produto-cores" className="mb-1 block text-sm font-medium">Cores (separadas por vírgula)</label>
           <input
             id="produto-cores"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={coresTexto}
             onChange={(e) => setCoresTexto(e.target.value)}
             placeholder="Branca, Verde"
@@ -231,7 +231,7 @@ export function ProdutoAdminForm({
           <input
             id="produto-pesoGramas"
             type="number"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.pesoGramas}
             onChange={(e) => setForm((f) => ({ ...f, pesoGramas: Number(e.target.value) }))}
           />
@@ -241,7 +241,7 @@ export function ProdutoAdminForm({
           <input
             id="produto-alturaCm"
             type="number"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.alturaCm}
             onChange={(e) => setForm((f) => ({ ...f, alturaCm: Number(e.target.value) }))}
           />
@@ -251,7 +251,7 @@ export function ProdutoAdminForm({
           <input
             id="produto-larguraCm"
             type="number"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.larguraCm}
             onChange={(e) => setForm((f) => ({ ...f, larguraCm: Number(e.target.value) }))}
           />
@@ -261,7 +261,7 @@ export function ProdutoAdminForm({
           <input
             id="produto-comprimentoCm"
             type="number"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.comprimentoCm}
             onChange={(e) => setForm((f) => ({ ...f, comprimentoCm: Number(e.target.value) }))}
           />
@@ -272,9 +272,10 @@ export function ProdutoAdminForm({
       </p>
 
       <div className="flex gap-6">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"
+            className="h-4 w-4 accent-forest-700"
             checked={form.permitePersonalizacao}
             onChange={(e) =>
               setForm((f) => ({ ...f, permitePersonalizacao: e.target.checked }))
@@ -282,9 +283,10 @@ export function ProdutoAdminForm({
           />
           Permite nome e número personalizados
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"
+            className="h-4 w-4 accent-forest-700"
             checked={form.ativo}
             onChange={(e) => setForm((f) => ({ ...f, ativo: e.target.checked }))}
           />

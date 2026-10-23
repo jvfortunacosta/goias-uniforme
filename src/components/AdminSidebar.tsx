@@ -105,7 +105,7 @@ export function AdminSidebar({
     <>
       <a
         href="#conteudo"
-        className="sr-only z-50 rounded-md bg-white px-4 py-2 text-sm font-medium text-forest-800 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="sr-only z-50 rounded-md bg-white px-4 text-sm font-medium text-forest-800 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:inline-flex focus:min-h-11 focus:items-center focus:ring-2 focus:ring-pitch"
       >
         Pular para o conteúdo
       </a>

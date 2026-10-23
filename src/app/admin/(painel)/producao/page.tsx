@@ -7,11 +7,13 @@ export const dynamic = "force-dynamic";
 const botaoSecundario =
   "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500";
 
-function LinkPedido({ id }: { id: string }) {
+function LinkPedido({ id, bloco = false }: { id: string; bloco?: boolean }) {
   return (
     <Link
       href={`/admin/pedidos?pedido=${id}`}
-      className="font-medium tabular-nums text-forest-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+      className={`font-medium tabular-nums text-forest-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
+        bloco ? "inline-flex min-h-11 items-center" : ""
+      }`}
     >
       #{codigoPedido(id)}
     </Link>
@@ -167,8 +169,8 @@ export default async function ProducaoPage() {
                   <td className="px-4 py-2.5 tabular-nums">
                     {item.numeroPersonalizado || <span className="text-amber-800">Falta o número</span>}
                   </td>
-                  <td className="px-4 py-2.5">
-                    <LinkPedido id={item.pedidoId} />
+                  <td className="px-4 py-0.5">
+                    <LinkPedido id={item.pedidoId} bloco />
                   </td>
                 </tr>
               ))}
