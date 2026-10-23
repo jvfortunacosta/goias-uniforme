@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/auth";
-import { secaoDoCaminho, primeiraSecaoPermitida } from "@/lib/adminAcesso";
+import { podeAcessarSegmento, primeiraSecaoPermitida } from "@/lib/adminAcesso";
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -35,9 +35,7 @@ export async function middleware(req: NextRequest) {
     );
   }
 
-  const secao = secaoDoCaminho(primeiroSegmento);
-  const precisaChecar = secao !== null && secao !== "usuarios";
-  const temAcesso = !precisaChecar || payload.isMaster || payload.permissoes.includes(secao!);
+  const temAcesso = podeAcessarSegmento(primeiroSegmento, payload.isMaster, payload.permissoes);
 
   if (!temAcesso) {
     if (pathname.startsWith("/api/admin")) {

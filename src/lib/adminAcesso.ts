@@ -27,13 +27,33 @@ const SEGMENTO_PARA_SECAO: Record<string, string> = {
 };
 
 // Rotas que qualquer admin autenticado pode usar, independente de permissão
-// por seção (ex: upload de imagem é usado tanto por Produtos quanto Notícias;
-// sair precisa funcionar pra qualquer conta, inclusive as restritas).
-const SEGMENTOS_LIVRES = new Set(["upload", "logout"]);
+// por seção (sair precisa funcionar pra qualquer conta, inclusive as restritas).
+const SEGMENTOS_LIVRES = new Set(["logout"]);
+
+// Rotas usadas por mais de uma seção: basta ter uma delas (o upload de imagem
+// serve aos formulários de Produtos e de Notícias).
+export const SEGMENTO_PARA_VARIAS_SECOES: Record<string, string[]> = {
+  upload: ["produtos", "noticias"],
+};
 
 export function secaoDoCaminho(primeiroSegmento: string): string | null {
   if (SEGMENTOS_LIVRES.has(primeiroSegmento)) return null;
   return SEGMENTO_PARA_SECAO[primeiroSegmento] ?? "__desconhecida__";
+}
+
+/** Se a sessão pode usar a rota cujo primeiro segmento é este. */
+export function podeAcessarSegmento(
+  primeiroSegmento: string,
+  isMaster: boolean,
+  permissoes: string[]
+): boolean {
+  if (isMaster) return true;
+  if (SEGMENTOS_LIVRES.has(primeiroSegmento)) return true;
+  if (primeiroSegmento === "usuarios") return false;
+  const varias = SEGMENTO_PARA_VARIAS_SECOES[primeiroSegmento];
+  if (varias) return varias.some((s) => permissoes.includes(s));
+  const secao = SEGMENTO_PARA_SECAO[primeiroSegmento];
+  return secao !== undefined && permissoes.includes(secao);
 }
 
 export function primeiraSecaoPermitida(isMaster: boolean, permissoes: string[]): string {

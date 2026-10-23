@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { uploadToR2 } from "@/lib/r2";
+import { getAdminSession } from "@/lib/auth";
+import { podeAcessarSegmento } from "@/lib/adminAcesso";
+import { detectarTipoImagem, EXTENSAO_POR_TIPO } from "@/lib/imagem";
 
 export const dynamic = "force-dynamic";
 
-const TIPOS_PERMITIDOS = ["image/jpeg", "image/png", "image/webp"];
 const TAMANHO_MAXIMO_BYTES = 8 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
+  // Segunda barreira além do middleware: só Produtos, Notícias ou master.
+  const sessao = await getAdminSession();
+  if (!sessao || !podeAcessarSegmento("upload", sessao.isMaster, sessao.permissoes)) {
+    return NextResponse.json({ error: "Você não tem acesso ao envio de imagens." }, { status: 403 });
+  }
+
   if (
     !process.env.R2_ACCOUNT_ID ||
     !process.env.R2_ACCESS_KEY_ID ||
@@ -27,13 +35,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Arquivo não enviado." }, { status: 400 });
   }
 
-  if (!TIPOS_PERMITIDOS.includes(file.type)) {
-    return NextResponse.json(
-      { error: "Formato de imagem não suportado. Use JPG, PNG ou WebP." },
-      { status: 400 }
-    );
-  }
-
   if (file.size > TAMANHO_MAXIMO_BYTES) {
     return NextResponse.json(
       { error: "Imagem muito grande. Envie um arquivo de até 8MB." },
@@ -42,10 +43,17 @@ export async function POST(req: NextRequest) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const extensao = file.type.split("/")[1];
-  const chave = `produtos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extensao}`;
+  // O tipo vem do conteúdo do arquivo, não do que o navegador informou.
+  const tipo = detectarTipoImagem(buffer);
+  if (!tipo) {
+    return NextResponse.json(
+      { error: "Formato de imagem não suportado. Use JPG, PNG ou WebP." },
+      { status: 400 }
+    );
+  }
 
-  const url = await uploadToR2(chave, buffer, file.type);
+  const chave = `produtos/${crypto.randomUUID()}.${EXTENSAO_POR_TIPO[tipo]}`;
+  const url = await uploadToR2(chave, buffer, tipo);
 
   return NextResponse.json({ url });
 }

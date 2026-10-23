@@ -87,3 +87,20 @@ test("SEC-14 / INF-03: cabeçalhos de segurança e admin fora dos buscadores", {
   const api = await fetch(`${BASE}/api/admin/pedidos/export`, { redirect: "manual" });
   assert.equal(api.headers.get("x-robots-tag"), "noindex, nofollow");
 });
+
+test("SEC-13: upload recusa conta sem Produtos/Notícias e arquivo que não é imagem", { skip: pular }, async () => {
+  const falso = () => {
+    const form = new FormData();
+    // HTML com tipo de imagem informado pelo "navegador": deve ser recusado pelos bytes.
+    form.append("file", new Blob(["<html><script>alert(1)</script></html>"], { type: "image/png" }), "foto.png");
+    return form;
+  };
+  const restrito = await tokenTemporario(["seletiva"]);
+  const semPermissao = await fetch(`${BASE}/api/admin/upload`, { method: "POST", headers: { cookie: `admin_session=${restrito}` }, body: falso() });
+  assert.equal(semPermissao.status, 403);
+
+  const produtos = await tokenTemporario(["produtos"]);
+  const arquivoFalso = await fetch(`${BASE}/api/admin/upload`, { method: "POST", headers: { cookie: `admin_session=${produtos}` }, body: falso() });
+  // 400 quando o R2 está configurado (local); 503 se não estiver. Nos dois casos nada é enviado.
+  assert.ok([400, 503].includes(arquivoFalso.status), `status ${arquivoFalso.status}`);
+});
