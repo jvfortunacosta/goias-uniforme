@@ -46,7 +46,34 @@ export type AtletaSeletiva = {
   tentativas: InscricaoAtleta[];
   status: StatusAtleta;
   idade: number;
+  /** Dados que parecem errados, pra conferir com o atleta. Só exibição. */
+  alertas: string[];
 };
+
+// Sinaliza dados que provavelmente foram digitados errado. Não corrige nada.
+export function alertasDaInscricao(i: InscricaoSeletiva, referencia: Date): string[] {
+  const alertas: string[] = [];
+  if (i.alturaCm < 100 || i.alturaCm > 230) {
+    alertas.push(`Altura de ${i.alturaCm} cm parece errada (esperado entre 100 e 230 cm).`);
+  }
+  if (i.dataNascimento > referencia) {
+    alertas.push("Data de nascimento no futuro.");
+  } else if (calcularIdade(i.dataNascimento, referencia) < 10) {
+    alertas.push(
+      `Nascimento em ${i.dataNascimento.toLocaleDateString("pt-BR", { timeZone: "UTC" })} dá menos de 10 anos de idade.`
+    );
+  }
+  const palavras = normalizarNome(i.nomeCompleto).split(" ").filter(Boolean);
+  if (palavras.some((p) => p.length >= 4 && !/[aeiouy]/.test(p))) {
+    alertas.push("Nome parece digitado aleatoriamente.");
+  } else if (palavras.length < 2) {
+    alertas.push("Nome sem sobrenome.");
+  }
+  if (/[^\d\s()+.-]/.test(i.telefone)) {
+    alertas.push("Telefone com caracteres inválidos.");
+  }
+  return alertas;
+}
 
 function serializar(i: InscricaoSeletiva): InscricaoAtleta {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -115,6 +142,7 @@ export function agruparPorAtleta(
       tentativas: tentativas.map(serializar),
       status,
       idade: calcularIdade(principal.dataNascimento, referencia),
+      alertas: alertasDaInscricao(principal, referencia),
     };
   });
 }

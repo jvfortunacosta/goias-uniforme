@@ -285,16 +285,19 @@ export function SeletivaAdminLista({
                     className="cursor-pointer border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50"
                   >
                     <td className="px-2 py-3 lg:px-3">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setAberto(atleta);
-                        }}
-                        className="line-clamp-2 max-w-full break-words rounded text-left font-medium text-ink hover:text-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-                      >
-                        {atleta.principal.nomeCompleto}
-                      </button>
+                      <div className="flex items-start gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAberto(atleta);
+                          }}
+                          className="line-clamp-2 min-w-0 break-words rounded text-left font-medium text-ink hover:text-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+                        >
+                          {atleta.principal.nomeCompleto}
+                        </button>
+                        <AlertaDados atleta={atleta} aoAbrir={() => setAberto(atleta)} />
+                      </div>
                       <MaisTentativas atleta={atleta} />
                     </td>
                     <td className="px-2 py-3 tabular-nums text-slate-600 lg:px-3">
@@ -327,13 +330,18 @@ export function SeletivaAdminLista({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => setAberto(atleta)}
-                      className="block max-w-full truncate text-left font-medium text-ink after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-forest-500"
-                    >
-                      {atleta.principal.nomeCompleto}
-                    </button>
+                    <div className="flex items-start gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setAberto(atleta)}
+                        className="block min-w-0 truncate text-left font-medium text-ink after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-forest-500"
+                      >
+                        {atleta.principal.nomeCompleto}
+                      </button>
+                      <span className="relative z-10">
+                        <AlertaDados atleta={atleta} aoAbrir={() => setAberto(atleta)} tooltip={false} />
+                      </span>
+                    </div>
                     <MaisTentativas atleta={atleta} />
                   </div>
                   <SeloStatus status={atleta.status} />
@@ -475,6 +483,56 @@ function Idade({ atleta }: { atleta: AtletaSeletiva }) {
       {atleta.idade < 18 && (
         <span className="rounded bg-sky-50 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sky-800">
           Menor
+        </span>
+      )}
+    </span>
+  );
+}
+
+function IconeAlerta({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      <path d="M12 9v4M12 17h.01" />
+    </svg>
+  );
+}
+
+// Ícone com tooltip que aparece no hover e também no foco do teclado; o clique
+// abre o painel, que lista os mesmos alertas em texto.
+function AlertaDados({
+  atleta,
+  aoAbrir,
+  tooltip = true,
+}: {
+  atleta: AtletaSeletiva;
+  aoAbrir: () => void;
+  /** No celular não há hover; o toque abre o painel com os alertas. */
+  tooltip?: boolean;
+}) {
+  if (atleta.alertas.length === 0) return null;
+  const id = `alerta-${atleta.principal.id}`;
+  return (
+    <span className="group relative inline-flex shrink-0">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          aoAbrir();
+        }}
+        aria-label={tooltip ? "Dados para conferir" : `Dados para conferir: ${atleta.alertas.join(" ")}`}
+        aria-describedby={tooltip ? id : undefined}
+        className="-mx-1 -my-2.5 inline-flex h-11 w-11 items-center justify-center rounded text-amber-700 hover:text-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+      >
+        <IconeAlerta className="h-4 w-4" />
+      </button>
+      {tooltip && (
+        <span
+          id={id}
+          role="tooltip"
+          className="pointer-events-none absolute left-1/2 top-full z-30 mt-1 hidden w-64 -translate-x-1/2 animate-fade-in rounded-md bg-ink px-3 py-2 text-xs font-normal leading-snug text-white shadow-lg group-focus-within:block group-hover:block"
+        >
+          {atleta.alertas.join(" ")}
         </span>
       )}
     </span>
@@ -695,6 +753,20 @@ function PainelAtleta({
           </div>
 
           <div className="flex-1 space-y-6 overflow-y-auto p-5 text-sm">
+            {atleta.alertas.length > 0 && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+                <p className="flex items-center gap-2 font-semibold">
+                  <IconeAlerta className="h-4 w-4 shrink-0" />
+                  Confira com o atleta
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-6">
+                  {atleta.alertas.map((a) => (
+                    <li key={a}>{a}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <SecaoDetalhe titulo="Dados">
               <ItemDetalhe rotulo="Idade">
                 <Idade atleta={atleta} /> ({formatarNascimento(i.dataNascimento)})
