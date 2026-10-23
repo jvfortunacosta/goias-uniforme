@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { formatCents } from "@/lib/format";
-import { SeletivaAbertaToggle } from "@/components/SeletivaAbertaToggle";
+import { JanelaAberturaControle } from "@/components/JanelaAberturaControle";
 import { SeletivaAdminLista } from "@/components/SeletivaAdminLista";
-import { seletivaEstaAberta } from "@/lib/loja";
+import { getConfiguracaoLoja } from "@/lib/loja";
 import { agruparPorAtleta, contarPorStatus } from "@/lib/seletivaAtletas";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +14,9 @@ export default async function AdminSeletivaPage({
 }) {
   const { status, q, ordem } = await searchParams;
 
-  const [todasInscricoes, aberta] = await Promise.all([
+  const [todasInscricoes, config] = await Promise.all([
     prisma.inscricaoSeletiva.findMany({ orderBy: { criadoEm: "desc" } }),
-    seletivaEstaAberta(),
+    getConfiguracaoLoja(),
   ]);
 
   const ativas = todasInscricoes.filter((i) => !i.excluidoEm);
@@ -54,7 +54,12 @@ export default async function AdminSeletivaPage({
         </a>
       </div>
 
-      <SeletivaAbertaToggle aberta={aberta} />
+      <JanelaAberturaControle
+        tipo="seletiva"
+        aberta={config.seletivaAberta}
+        dataLimite={config.seletivaDataLimite?.toISOString() ?? null}
+        mensagem={config.seletivaMensagemEncerramento}
+      />
 
       <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {indicadores.map((ind) => (

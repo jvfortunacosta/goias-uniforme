@@ -20,7 +20,14 @@ export function vendasEstaoAbertas(config: {
 
 export const MENSAGEM_SELETIVA_ENCERRADA = "As inscrições da seletiva estão encerradas.";
 
+// Mesma regra das vendas: ligada e antes da data limite (se houver).
+export function seletivaAbertaAgora(config: {
+  seletivaAberta: boolean;
+  seletivaDataLimite: Date | null;
+}): boolean {
+  return vendasEstaoAbertas({ vendasAbertas: config.seletivaAberta, dataLimite: config.seletivaDataLimite });
+}
+
 export async function seletivaEstaAberta(): Promise<boolean> {
-  const config = await getConfiguracaoLoja();
-  return config.seletivaAberta;
+  return seletivaAbertaAgora(await getConfiguracaoLoja());
 }

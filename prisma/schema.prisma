@@ -93,12 +93,14 @@ model ItemPedido {
 }
 
 model ConfiguracaoLoja {
-  id                   Int       @id @default(1)
-  vendasAbertas        Boolean   @default(true)
-  dataLimite           DateTime?
-  mensagemEncerramento String    @default("As vendas deste lote estão encerradas. Fique de olho para o próximo período de pedidos.")
+  id                           Int       @id @default(1)
+  vendasAbertas                Boolean   @default(true)
+  dataLimite                   DateTime?
+  mensagemEncerramento         String    @default("As vendas deste lote estão encerradas. Fique de olho para o próximo período de pedidos.")
   // Liga/desliga as inscrições da seletiva (página, destaque da home e APIs).
-  seletivaAberta       Boolean   @default(false)
+  seletivaAberta               Boolean   @default(false)
+  seletivaDataLimite           DateTime?
+  seletivaMensagemEncerramento String    @default("A Seletiva Goiás F.A. 2026 já aconteceu. Obrigado a todos que participaram! Fique de olho no site para a próxima seletiva.")
 }
 
 model AdminUser {

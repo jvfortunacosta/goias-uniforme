@@ -1,7 +1,7 @@
 import { SeletivaForm, type RetornoCheckout } from "@/components/SeletivaForm";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { seletivaEstaAberta } from "@/lib/loja";
+import { getConfiguracaoLoja, seletivaAbertaAgora } from "@/lib/loja";
 
 export const metadata = { title: "Seletiva 2026 - Goiás F.A." };
 
@@ -37,10 +37,8 @@ async function carregarRetorno(params: SearchParams): Promise<RetornoCheckout | 
 }
 
 export default async function SeletivaPage({ searchParams }: { searchParams: SearchParams }) {
-  const [retorno, aberta] = await Promise.all([
-    carregarRetorno(searchParams),
-    seletivaEstaAberta(),
-  ]);
+  const [retorno, config] = await Promise.all([carregarRetorno(searchParams), getConfiguracaoLoja()]);
+  const aberta = seletivaAbertaAgora(config);
   // Quem volta do Mercado Pago com pagamento aprovado ou em análise ainda vê
   // o status, mesmo depois das inscrições fecharem.
   const mostrarFormulario =
@@ -103,9 +101,8 @@ export default async function SeletivaPage({ searchParams }: { searchParams: Sea
             <p className="font-heading text-lg font-bold uppercase tracking-wide text-forest-800">
               Inscrições encerradas
             </p>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-              A Seletiva Goiás F.A. 2026 já aconteceu. Obrigado a todos que participaram!
-              Fique de olho no site para a próxima seletiva.
+            <p className="mx-auto mt-2 max-w-md whitespace-pre-line text-sm text-slate-600">
+              {config.seletivaMensagemEncerramento}
             </p>
             <Link
               href="/agenda"
