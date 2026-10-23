@@ -4,6 +4,7 @@ import { formatCents, formatDataHora } from "@/lib/format";
 import { AdminDeleteButton } from "@/components/AdminDeleteButton";
 import { SeletivaAbertaToggle } from "@/components/SeletivaAbertaToggle";
 import { seletivaEstaAberta } from "@/lib/loja";
+import { agruparPorAtleta, contarPorStatus } from "@/lib/seletivaAtletas";
 
 export const dynamic = "force-dynamic";
 
@@ -21,20 +22,21 @@ export default async function AdminSeletivaPage({
   const { status } = await searchParams;
   const filtroStatus = status && status !== "todos" ? status : undefined;
 
-  const [inscricoes, totalPago, totalPendente, aberta] = await Promise.all([
-    prisma.inscricaoSeletiva.findMany({
-      where: filtroStatus ? { statusPagamento: filtroStatus } : undefined,
-      orderBy: { criadoEm: "desc" },
-    }),
-    prisma.inscricaoSeletiva.count({ where: { statusPagamento: "pago" } }),
-    prisma.inscricaoSeletiva.count({ where: { statusPagamento: "pendente" } }),
+  const [todasInscricoes, aberta] = await Promise.all([
+    prisma.inscricaoSeletiva.findMany({ orderBy: { criadoEm: "desc" } }),
     seletivaEstaAberta(),
   ]);
 
+  const todosAtletas = agruparPorAtleta(todasInscricoes);
+  const contagem = contarPorStatus(todosAtletas);
+  const atletas = (
+    filtroStatus ? todosAtletas.filter((a) => a.status === filtroStatus) : todosAtletas
+  ).sort((a, b) => b.tentativas[0].criadoEm.localeCompare(a.tentativas[0].criadoEm));
+
   const filtros = [
     { valor: "todos", label: "Todos" },
-    { valor: "pago", label: `Pagos (${totalPago})` },
-    { valor: "pendente", label: `Aguardando pagamento (${totalPendente})` },
+    { valor: "pago", label: `Pagos (${contagem.pago})` },
+    { valor: "pendente", label: `Aguardando pagamento (${contagem.pendente})` },
     { valor: "recusado", label: "Recusados" },
   ];
 
@@ -88,16 +90,36 @@ export default async function AdminSeletivaPage({
             </tr>
           </thead>
           <tbody>
-            {inscricoes.map((i) => (
+            {atletas.map(({ principal: i, tentativas, status: statusAtleta }) => (
               <tr key={i.id} className="border-b border-slate-100 align-top">
-                <td className="p-3 font-medium">{i.nomeCompleto}</td>
+                <td className="p-3 font-medium">
+                  {i.nomeCompleto}
+                  {tentativas.length > 1 && (
+                    <details className="mt-1 font-normal">
+                      <summary className="cursor-pointer text-xs text-forest-700">
+                        +{tentativas.length - 1}{" "}
+                        {tentativas.length === 2 ? "tentativa" : "tentativas"}
+                      </summary>
+                      <ul className="mt-1 space-y-0.5 text-xs text-slate-500">
+                        {tentativas
+                          .filter((t) => t.id !== i.id)
+                          .map((t) => (
+                            <li key={t.id}>
+                              {formatDataHora(new Date(t.criadoEm))} ·{" "}
+                              {STATUS_LABELS[t.statusPagamento] ?? t.statusPagamento}
+                            </li>
+                          ))}
+                      </ul>
+                    </details>
+                  )}
+                </td>
                 <td className="p-3 text-slate-500">
                   {i.email}
                   <br />
                   {i.telefone}
                 </td>
                 <td className="p-3 text-slate-500">
-                  {i.dataNascimento.toLocaleDateString("pt-BR", { timeZone: "UTC" })}
+                  {new Date(i.dataNascimento).toLocaleDateString("pt-BR", { timeZone: "UTC" })}
                 </td>
                 <td className="p-3 text-slate-500">
                   {i.alturaCm}cm / {i.pesoKg}kg
@@ -119,23 +141,23 @@ export default async function AdminSeletivaPage({
                 <td className="p-3 text-slate-500">
                   {i.indicadoPorAtleta ? i.nomeIndicacao || "Sim" : "Não"}
                 </td>
-                <td className="p-3 text-slate-500">{formatDataHora(i.criadoEm)}</td>
+                <td className="p-3 text-slate-500">{formatDataHora(new Date(i.criadoEm))}</td>
                 <td className="p-3">
                   <span
                     className={`rounded-full px-2 py-1 text-xs ${
-                      i.statusPagamento === "pago"
+                      statusAtleta === "pago"
                         ? "bg-pitch-50 text-forest-700"
-                        : i.statusPagamento === "recusado"
+                        : statusAtleta === "recusado"
                           ? "bg-red-50 text-red-600"
                           : "bg-slate-100 text-slate-500"
                     }`}
                   >
-                    {STATUS_LABELS[i.statusPagamento] ?? i.statusPagamento}
+                    {STATUS_LABELS[statusAtleta] ?? statusAtleta}
                   </span>
                   <p className="mt-1 text-xs text-slate-400">{formatCents(i.valorCents)}</p>
                 </td>
                 <td className="p-3 text-right">
-                  {i.statusPagamento !== "pago" && (
+                  {statusAtleta !== "pago" && (
                     <AdminDeleteButton
                       url={`/api/admin/seletiva/${i.id}`}
                       confirmMessage={`Excluir a inscrição de "${i.nomeCompleto}"? Essa inscrição ainda não está paga.`}
@@ -146,7 +168,7 @@ export default async function AdminSeletivaPage({
             ))}
           </tbody>
         </table>
-        {inscricoes.length === 0 && (
+        {atletas.length === 0 && (
           <p className="p-6 text-center text-slate-500">Nenhuma inscrição encontrada.</p>
         )}
       </div>
