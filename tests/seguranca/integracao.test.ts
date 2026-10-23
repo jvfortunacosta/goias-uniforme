@@ -36,3 +36,18 @@ test("SEC-05: logout sem sessão continua bloqueado", { skip: pular }, async () 
   const res = await fetch(`${BASE}/api/admin/logout`, { method: "POST" });
   assert.equal(res.status, 401);
 });
+
+test("SEC-15: e-mail inexistente recebe a mensagem única e leva o tempo do bcrypt", { skip: pular }, async () => {
+  const { MENSAGEM_LOGIN_FALHOU } = await import("@/lib/loginSeguro");
+  const inicio = performance.now();
+  const res = await fetch(`${BASE}/api/admin/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: `ninguem-${Date.now()}@exemplo.invalid`, senha: "qualquer-coisa" }),
+  });
+  const duracao = performance.now() - inicio;
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, MENSAGEM_LOGIN_FALHOU);
+  // bcrypt com custo 10 leva dezenas de ms; antes, e-mail inexistente respondia na hora.
+  assert.ok(duracao > 25, `resposta rápida demais (${duracao.toFixed(0)} ms)`);
+});
