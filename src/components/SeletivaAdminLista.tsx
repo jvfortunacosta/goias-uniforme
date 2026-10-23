@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { formatCents } from "@/lib/format";
 import {
   formatarTelefone,
@@ -9,9 +10,9 @@ import {
   type AtletaSeletiva,
   type StatusAtleta,
 } from "@/lib/seletivaAtletas";
-import { AdminDeleteButton } from "@/components/AdminDeleteButton";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
-type FiltroStatus = "todos" | StatusAtleta;
+type FiltroStatus = "todos" | StatusAtleta | "excluidos";
 
 const STATUS_LABELS: Record<string, string> = {
   pendente: "Aguardando pagamento",
@@ -37,7 +38,20 @@ const FILTROS: { valor: FiltroStatus; label: string }[] = [
   { valor: "pago", label: "Pagos" },
   { valor: "pendente", label: "Aguardando" },
   { valor: "recusado", label: "Recusados" },
+  { valor: "excluidos", label: "Excluídos" },
 ];
+
+type Toast = { mensagem: string; desfazerIds?: string[] };
+
+async function enviarIds(acao: "excluir" | "restaurar", ids: string[]) {
+  const res = await fetch(`/api/admin/seletiva/${acao}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  const data = await res.json().catch(() => ({}));
+  return res.ok ? null : (data.error ?? "Não foi possível concluir. Tente novamente.");
+}
 
 function combinaComBusca(atleta: AtletaSeletiva, termo: string) {
   if (!termo) return true;
@@ -53,11 +67,13 @@ function combinaComBusca(atleta: AtletaSeletiva, termo: string) {
 
 export function SeletivaAdminLista({
   atletas,
+  excluidos,
   statusInicial,
   buscaInicial,
   ordemInicial,
 }: {
   atletas: AtletaSeletiva[];
+  excluidos: AtletaSeletiva[];
   statusInicial: string;
   buscaInicial: string;
   ordemInicial: string;
@@ -68,6 +84,29 @@ export function SeletivaAdminLista({
   const [texto, setTexto] = useState(buscaInicial);
   const [busca, setBusca] = useState(buscaInicial);
   const [aberto, setAberto] = useState<AtletaSeletiva | null>(null);
+  const [paraExcluir, setParaExcluir] = useState<AtletaSeletiva | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  async function excluir(atleta: AtletaSeletiva) {
+    const ids = atleta.tentativas.map((t) => t.id);
+    const erro = await enviarIds("excluir", ids);
+    if (erro) return erro;
+    setToast({ mensagem: `Inscrição de ${atleta.principal.nomeCompleto} excluída.`, desfazerIds: ids });
+    router.refresh();
+  }
+
+  async function restaurar(ids: string[], nome?: string) {
+    const erro = await enviarIds("restaurar", ids);
+    setToast({ mensagem: erro ?? (nome ? `Inscrição de ${nome} restaurada.` : "Inscrição restaurada.") });
+    if (!erro) router.refresh();
+  }
   const [ordem, setOrdem] = useState<Ordem>(
     ordemInicial in ORDENS ? (ordemInicial as Ordem) : "recentes"
   );
@@ -93,22 +132,47 @@ export function SeletivaAdminLista({
       pago: atletas.filter((a) => a.status === "pago").length,
       pendente: atletas.filter((a) => a.status === "pendente").length,
       recusado: atletas.filter((a) => a.status === "recusado").length,
+      excluidos: excluidos.length,
     }),
-    [atletas]
+    [atletas, excluidos]
   );
+
+  // Se o último excluído for restaurado, sai da visão de excluídos.
+  useEffect(() => {
+    if (status === "excluidos" && excluidos.length === 0) setStatus("todos");
+  }, [status, excluidos.length]);
+
+  const verExcluidos = status === "excluidos";
 
   const visiveis = useMemo(() => {
     const valor = ORDENS[ordem].valor;
-    return atletas
-      .filter((a) => status === "todos" || a.status === status)
+    return (status === "excluidos" ? excluidos : atletas)
+      .filter((a) => status === "todos" || status === "excluidos" || a.status === status)
       .filter((a) => combinaComBusca(a, busca))
       .sort((a, b) => valor(a) - valor(b));
-  }, [atletas, status, busca, ordem]);
+  }, [atletas, excluidos, status, busca, ordem]);
+
+  function acoes(atleta: AtletaSeletiva) {
+    return (
+      <AcoesAtleta
+        atleta={atleta}
+        excluido={verExcluidos}
+        aoVerDetalhes={() => setAberto(atleta)}
+        aoExcluir={() => setParaExcluir(atleta)}
+        aoRestaurar={() =>
+          restaurar(
+            atleta.tentativas.map((t) => t.id),
+            atleta.principal.nomeCompleto
+          )
+        }
+      />
+    );
+  }
 
   return (
     <div>
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por status">
-        {FILTROS.map((f) => {
+        {FILTROS.filter((f) => f.valor !== "excluidos" || excluidos.length > 0).map((f) => {
           const ativo = status === f.valor;
           return (
             <button
@@ -247,7 +311,7 @@ export function SeletivaAdminLista({
                       <SeloStatus status={atleta.status} />
                     </td>
                     <td className="px-2 py-3 text-right lg:px-3" onClick={(e) => e.stopPropagation()}>
-                      <AcoesAtleta atleta={atleta} />
+                      {acoes(atleta)}
                     </td>
                   </tr>
                 ))}
@@ -280,7 +344,7 @@ export function SeletivaAdminLista({
                 </p>
                 <p className="truncate text-sm text-slate-600">{atleta.principal.cidade}</p>
                 <div className="relative z-10 mt-3 flex justify-end">
-                  <AcoesAtleta atleta={atleta} />
+                  {acoes(atleta)}
                 </div>
               </li>
             ))}
@@ -289,6 +353,43 @@ export function SeletivaAdminLista({
       )}
 
       <PainelAtleta atleta={aberto} aoFechar={() => setAberto(null)} />
+
+      <ConfirmDialog
+        aberto={paraExcluir !== null}
+        titulo="Excluir inscrição?"
+        descricao={
+          paraExcluir && (
+            <>
+              A inscrição de <strong className="text-ink">{paraExcluir.principal.nomeCompleto}</strong>
+              {paraExcluir.tentativas.length > 1
+                ? ` e as outras ${paraExcluir.tentativas.length - 1} tentativas saem da lista.`
+                : " sai da lista."}{" "}
+              Dá pra desfazer logo em seguida ou restaurar depois em &ldquo;Excluídos&rdquo;.
+            </>
+          )
+        }
+        rotuloConfirmar="Excluir"
+        perigo
+        aoConfirmar={() => (paraExcluir ? excluir(paraExcluir) : Promise.resolve())}
+        aoFechar={() => setParaExcluir(null)}
+      />
+
+      <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+        {toast && (
+          <div className="pointer-events-auto flex max-w-md animate-fade-in items-center gap-4 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-lg">
+            <span>{toast.mensagem}</span>
+            {toast.desfazerIds && (
+              <button
+                type="button"
+                onClick={() => restaurar(toast.desfazerIds!)}
+                className="min-h-11 shrink-0 rounded-md px-3 font-semibold text-pitch hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pitch"
+              >
+                Desfazer
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -418,15 +519,114 @@ function BotaoWhatsApp({ atleta, comTexto = false }: { atleta: AtletaSeletiva; c
   );
 }
 
-function AcoesAtleta({ atleta }: { atleta: AtletaSeletiva }) {
+function AcoesAtleta({
+  atleta,
+  excluido,
+  aoVerDetalhes,
+  aoExcluir,
+  aoRestaurar,
+}: {
+  atleta: AtletaSeletiva;
+  excluido: boolean;
+  aoVerDetalhes: () => void;
+  aoExcluir: () => void;
+  aoRestaurar: () => void;
+}) {
   return (
     <div className="inline-flex items-center gap-1">
-      <BotaoWhatsApp atleta={atleta} />
-      {atleta.status !== "pago" && (
-        <AdminDeleteButton
-          url={`/api/admin/seletiva/${atleta.principal.id}`}
-          confirmMessage={`Excluir a inscrição de "${atleta.principal.nomeCompleto}"? Essa inscrição ainda não está paga.`}
-        />
+      {!excluido && <BotaoWhatsApp atleta={atleta} />}
+      <MenuAcoes
+        nome={atleta.principal.nomeCompleto}
+        itens={[
+          { rotulo: "Ver detalhes", acao: aoVerDetalhes },
+          ...(excluido
+            ? [{ rotulo: "Restaurar inscrição", acao: aoRestaurar }]
+            : atleta.status !== "pago"
+              ? [{ rotulo: "Excluir inscrição", acao: aoExcluir, perigo: true }]
+              : []),
+        ]}
+      />
+    </div>
+  );
+}
+
+function MenuAcoes({
+  nome,
+  itens,
+}: {
+  nome: string;
+  itens: { rotulo: string; acao: () => void; perigo?: boolean }[];
+}) {
+  const [aberto, setAberto] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  const gatilho = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    raiz.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    function fora(e: MouseEvent) {
+      if (!raiz.current?.contains(e.target as Node)) setAberto(false);
+    }
+    document.addEventListener("mousedown", fora);
+    return () => document.removeEventListener("mousedown", fora);
+  }, [aberto]);
+
+  function teclado(e: React.KeyboardEvent) {
+    const itensMenu = [...(raiz.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+    const atual = itensMenu.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      setAberto(false);
+      gatilho.current?.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const prox = (atual + (e.key === "ArrowDown" ? 1 : -1) + itensMenu.length) % itensMenu.length;
+      itensMenu[prox]?.focus();
+    } else if (e.key === "Tab") {
+      setAberto(false);
+    }
+  }
+
+  return (
+    <div ref={raiz} className="relative inline-block text-left" onKeyDown={teclado}>
+      <button
+        ref={gatilho}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={aberto}
+        aria-label={`Mais ações para ${nome}`}
+        onClick={() => setAberto((v) => !v)}
+        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      </button>
+      {aberto && (
+        <div
+          role="menu"
+          aria-label={`Ações para ${nome}`}
+          className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+        >
+          {itens.map((item) => (
+            <button
+              key={item.rotulo}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAberto(false);
+                item.acao();
+              }}
+              className={`flex min-h-11 w-full items-center px-4 text-left text-sm focus-visible:bg-slate-100 focus-visible:outline-none ${
+                item.perigo ? "text-red-700 hover:bg-red-50" : "text-ink hover:bg-slate-50"
+              }`}
+            >
+              {item.rotulo}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -31,11 +31,12 @@ export function calcularIdade(nascimento: Date, referencia: Date) {
 
 export type InscricaoAtleta = Omit<
   InscricaoSeletiva,
-  "dataNascimento" | "criadoEm" | "dataPagamento" | "mercadopagoRaw"
+  "dataNascimento" | "criadoEm" | "dataPagamento" | "excluidoEm" | "mercadopagoRaw"
 > & {
   dataNascimento: string;
   criadoEm: string;
   dataPagamento: string | null;
+  excluidoEm: string | null;
 };
 
 export type AtletaSeletiva = {
@@ -55,6 +56,7 @@ function serializar(i: InscricaoSeletiva): InscricaoAtleta {
     dataNascimento: i.dataNascimento.toISOString(),
     criadoEm: i.criadoEm.toISOString(),
     dataPagamento: i.dataPagamento?.toISOString() ?? null,
+    excluidoEm: i.excluidoEm?.toISOString() ?? null,
   };
 }
 

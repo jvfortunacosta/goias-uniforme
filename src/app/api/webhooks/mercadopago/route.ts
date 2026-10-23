@@ -196,6 +196,8 @@ async function processarPagamentoSeletiva(
       ...(statusPagamento === "pago" && !inscricao.dataPagamento
         ? { dataPagamento: new Date() }
         : {}),
+      // Inscrição paga nunca fica escondida, mesmo se alguém tinha excluído.
+      ...(statusPagamento === "pago" ? { excluidoEm: null } : {}),
     },
   });
 

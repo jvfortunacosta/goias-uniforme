@@ -19,10 +19,12 @@ export default async function AdminSeletivaPage({
     seletivaEstaAberta(),
   ]);
 
-  const atletas = agruparPorAtleta(todasInscricoes);
+  const ativas = todasInscricoes.filter((i) => !i.excluidoEm);
+  const atletas = agruparPorAtleta(ativas);
+  const excluidos = agruparPorAtleta(todasInscricoes.filter((i) => i.excluidoEm));
   const contagem = contarPorStatus(atletas);
   const menores = atletas.filter((a) => a.idade < 18);
-  const pagamentos = todasInscricoes.filter((i) => i.statusPagamento === "pago");
+  const pagamentos = ativas.filter((i) => i.statusPagamento === "pago");
   const indicadores = [
     { rotulo: "Atletas confirmados", valor: String(contagem.pago), detalhe: "pagamento aprovado" },
     { rotulo: "Pendentes reais", valor: String(contagem.pendente), detalhe: "sem nenhum pagamento" },
@@ -68,6 +70,7 @@ export default async function AdminSeletivaPage({
 
       <SeletivaAdminLista
         atletas={atletas}
+        excluidos={excluidos}
         statusInicial={status ?? "todos"}
         buscaInicial={q ?? ""}
         ordemInicial={ordem ?? "recentes"}

@@ -2,36 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export function SeletivaAbertaToggle({ aberta }: { aberta: boolean }) {
   const router = useRouter();
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
 
   async function alternar() {
-    const mensagem = aberta
-      ? "Encerrar as inscrições? O formulário sai do site e ninguém mais consegue se inscrever nem pagar."
-      : "Reabrir as inscrições? O formulário volta a aparecer no site.";
-    if (!confirm(mensagem)) return;
-
-    setErro(null);
-    setSalvando(true);
-    try {
-      const res = await fetch("/api/admin/seletiva/config", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ aberta: !aberta }),
-      });
-      if (!res.ok) {
-        setErro("Não foi possível salvar.");
-        return;
-      }
-      router.refresh();
-    } catch {
-      setErro("Falha de conexão.");
-    } finally {
-      setSalvando(false);
-    }
+    const res = await fetch("/api/admin/seletiva/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ aberta: !aberta }),
+    });
+    if (!res.ok) return "Não foi possível salvar. Tente novamente.";
+    router.refresh();
   }
 
   return (
@@ -40,27 +24,47 @@ export function SeletivaAbertaToggle({ aberta }: { aberta: boolean }) {
         aberta ? "border-forest-200 bg-forest-50" : "border-slate-200 bg-slate-50"
       }`}
     >
-      <div>
-        <p className="text-sm font-semibold text-ink">
-          Inscrições {aberta ? "abertas" : "encerradas"}
-        </p>
-        <p className="text-xs text-slate-500">
-          {aberta
-            ? "O formulário está no site e aceitando inscrições."
-            : "O site mostra que a seletiva foi encerrada e não aceita novas inscrições."}
-        </p>
-        {erro && <p className="mt-1 text-xs text-red-600">{erro}</p>}
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${aberta ? "bg-pitch-600" : "bg-slate-500"}`}
+        />
+        <div>
+          <p className="text-sm font-semibold text-ink">
+            Inscrições {aberta ? "abertas" : "encerradas"}
+          </p>
+          <p className="text-xs text-slate-600">
+            {aberta
+              ? "O formulário está no site e aceitando inscrições."
+              : "O site mostra que a seletiva foi encerrada e não aceita novas inscrições."}
+          </p>
+        </div>
       </div>
       <button
         type="button"
-        onClick={alternar}
-        disabled={salvando}
-        className={`rounded-md px-4 py-2 text-sm font-medium text-white transition disabled:opacity-50 ${
-          aberta ? "bg-red-600 hover:bg-red-700" : "bg-forest-700 hover:bg-forest-800"
+        onClick={() => setConfirmando(true)}
+        className={`min-h-11 rounded-md border bg-white px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
+          aberta
+            ? "border-red-300 text-red-700 hover:bg-red-50"
+            : "border-slate-300 text-forest-700 hover:bg-slate-50"
         }`}
       >
-        {salvando ? "Salvando..." : aberta ? "Encerrar inscrições" : "Reabrir inscrições"}
+        {aberta ? "Encerrar inscrições" : "Reabrir inscrições"}
       </button>
+
+      <ConfirmDialog
+        aberto={confirmando}
+        titulo={aberta ? "Encerrar as inscrições?" : "Reabrir as inscrições?"}
+        descricao={
+          aberta
+            ? "O formulário sai do site e ninguém mais consegue se inscrever nem pagar. Dá pra reabrir depois."
+            : "O formulário volta a aparecer no site e na home, e qualquer pessoa pode se inscrever e pagar."
+        }
+        rotuloConfirmar={aberta ? "Encerrar inscrições" : "Reabrir inscrições"}
+        perigo={aberta}
+        aoConfirmar={alternar}
+        aoFechar={() => setConfirmando(false)}
+      />
     </div>
   );
 }

@@ -112,77 +112,79 @@ model AdminUser {
 }
 
 model Noticia {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   titulo      String
   resumo      String
-  conteudo    String    @db.Text
+  conteudo    String   @db.Text
   imagemUrl   String?
-  ativo       Boolean   @default(false)
-  publicadoEm DateTime  @default(now())
-  criadoEm    DateTime  @default(now())
+  ativo       Boolean  @default(false)
+  publicadoEm DateTime @default(now())
+  criadoEm    DateTime @default(now())
 
   @@index([ativo, publicadoEm])
 }
 
 model Video {
-  id          String   @id @default(cuid())
-  titulo      String
-  youtubeId   String
-  ordem       Int      @default(0)
-  ativo       Boolean  @default(true)
-  criadoEm    DateTime @default(now())
+  id        String   @id @default(cuid())
+  titulo    String
+  youtubeId String
+  ordem     Int      @default(0)
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now())
 
   @@index([ativo, ordem])
 }
 
 model Jogo {
-  id         String    @id @default(cuid())
+  id         String   @id @default(cuid())
   temporada  String
   adversario String
   dataHora   DateTime
   local      String
-  mandante   Boolean   @default(true)
+  mandante   Boolean  @default(true)
   golsPro    Int?
   golsContra Int?
-  ativo      Boolean   @default(true)
-  criadoEm   DateTime  @default(now())
+  ativo      Boolean  @default(true)
+  criadoEm   DateTime @default(now())
 
   @@index([temporada, dataHora])
 }
 
 model MensagemContato {
-  id        String   @id @default(cuid())
-  nome      String
-  email     String
-  telefone  String
-  assunto   String
-  mensagem  String   @db.Text
-  criadoEm  DateTime @default(now())
+  id       String   @id @default(cuid())
+  nome     String
+  email    String
+  telefone String
+  assunto  String
+  mensagem String   @db.Text
+  criadoEm DateTime @default(now())
 
   @@index([criadoEm])
 }
 
 model InscricaoSeletiva {
-  id                       String    @id @default(cuid())
-  nomeCompleto             String
-  dataNascimento           DateTime
-  alturaCm                 Int
-  pesoKg                   Float
-  cidade                   String
-  email                    String
-  telefone                 String
-  conheceFutebolAmericano  Boolean
-  praticaEsporte           Boolean
-  qualEsporte              String?
-  tempoPratica             String?
-  indicadoPorAtleta        Boolean
-  nomeIndicacao            String?
-  valorCents               Int       @default(5000)
-  statusPagamento          String    @default("pendente")
-  mercadopagoPaymentId     String?
-  mercadopagoRaw           Json?
-  criadoEm                 DateTime  @default(now())
-  dataPagamento            DateTime?
+  id                      String    @id @default(cuid())
+  nomeCompleto            String
+  dataNascimento          DateTime
+  alturaCm                Int
+  pesoKg                  Float
+  cidade                  String
+  email                   String
+  telefone                String
+  conheceFutebolAmericano Boolean
+  praticaEsporte          Boolean
+  qualEsporte             String?
+  tempoPratica            String?
+  indicadoPorAtleta       Boolean
+  nomeIndicacao           String?
+  valorCents              Int       @default(5000)
+  statusPagamento         String    @default("pendente")
+  mercadopagoPaymentId    String?
+  mercadopagoRaw          Json?
+  criadoEm                DateTime  @default(now())
+  dataPagamento           DateTime?
+  // Exclusão reversível: preenchida, some da lista do admin; o Desfazer limpa.
+  excluidoEm              DateTime?
 
   @@index([statusPagamento])
   @@index([mercadopagoPaymentId])

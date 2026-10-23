@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const filtro = status && STATUS_VALIDOS.includes(status) ? status : undefined;
 
   const inscricoes = await prisma.inscricaoSeletiva.findMany({
-    where: filtro ? { statusPagamento: filtro } : undefined,
+    where: { excluidoEm: null, ...(filtro ? { statusPagamento: filtro } : {}) },
     orderBy: { criadoEm: "desc" },
   });
 
