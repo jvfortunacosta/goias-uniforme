@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { TAMANHOS_MASCULINO, TAMANHOS_FEMININO } from "@/lib/constants";
+import { TAMANHOS_MASCULINO, TAMANHOS_FEMININO, CATEGORIAS_PRODUTO } from "@/lib/constants";
 import { ImageUploadField } from "@/components/ImageUploadField";
 
 export type ProdutoFormData = {
@@ -116,27 +117,41 @@ export function ProdutoAdminForm({
     <form onSubmit={handleSubmit} className="max-w-2xl space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="mb-1 block text-sm font-medium">Nome</label>
+          <label htmlFor="produto-nome" className="mb-1 block text-sm font-medium">Nome</label>
           <input
+            id="produto-nome"
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
             value={form.nome}
             onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Categoria</label>
-          <input
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+          <label htmlFor="produto-categoria" className="mb-1 block text-sm font-medium">Categoria</label>
+          <select
+            id="produto-categoria"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.categoria}
             onChange={(e) => setForm((f) => ({ ...f, categoria: e.target.value }))}
-            placeholder="Ex: jersey"
-          />
+          >
+            <option value="" disabled>
+              Escolha uma categoria
+            </option>
+            {CATEGORIAS_PRODUTO.map((c) => (
+              <option key={c.valor} value={c.valor}>
+                {c.label}
+              </option>
+            ))}
+            {form.categoria && !CATEGORIAS_PRODUTO.some((c) => c.valor === form.categoria) && (
+              <option value={form.categoria}>{form.categoria}</option>
+            )}
+          </select>
         </div>
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium">Descrição</label>
+        <label htmlFor="produto-descricao" className="mb-1 block text-sm font-medium">Descrição</label>
         <textarea
+          id="produto-descricao"
           className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
           rows={3}
           value={form.descricao}
@@ -146,8 +161,10 @@ export function ProdutoAdminForm({
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="mb-1 block text-sm font-medium">Preço (R$)</label>
+          <label htmlFor="produto-preco" className="mb-1 block text-sm font-medium">Preço (R$)</label>
           <input
+            id="produto-preco"
+            inputMode="decimal"
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
             value={precoTexto}
             onChange={(e) => setPrecoTexto(e.target.value)}
@@ -155,8 +172,9 @@ export function ProdutoAdminForm({
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Cores (separadas por vírgula)</label>
+          <label htmlFor="produto-cores" className="mb-1 block text-sm font-medium">Cores (separadas por vírgula)</label>
           <input
+            id="produto-cores"
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
             value={coresTexto}
             onChange={(e) => setCoresTexto(e.target.value)}
@@ -173,7 +191,8 @@ export function ProdutoAdminForm({
               type="button"
               key={t}
               onClick={() => toggleTamanho(t)}
-              className={`rounded-md border px-3 py-1.5 text-sm ${
+              aria-pressed={form.tamanhos.includes(t)}
+              className={`min-h-11 min-w-11 rounded-md border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
                 form.tamanhos.includes(t)
                   ? "border-forest-700 bg-forest-700 text-white"
                   : "border-slate-300 hover:border-forest-400"
@@ -193,7 +212,8 @@ export function ProdutoAdminForm({
               type="button"
               key={t}
               onClick={() => toggleTamanho(t)}
-              className={`rounded-md border px-3 py-1.5 text-sm ${
+              aria-pressed={form.tamanhos.includes(t)}
+              className={`min-h-11 min-w-11 rounded-md border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
                 form.tamanhos.includes(t)
                   ? "border-forest-700 bg-forest-700 text-white"
                   : "border-slate-300 hover:border-forest-400"
@@ -207,8 +227,9 @@ export function ProdutoAdminForm({
 
       <div className="grid grid-cols-4 gap-3">
         <div>
-          <label className="mb-1 block text-sm font-medium">Peso (g)</label>
+          <label htmlFor="produto-pesoGramas" className="mb-1 block text-sm font-medium">Peso (g)</label>
           <input
+            id="produto-pesoGramas"
             type="number"
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
             value={form.pesoGramas}
@@ -216,8 +237,9 @@ export function ProdutoAdminForm({
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Altura (cm)</label>
+          <label htmlFor="produto-alturaCm" className="mb-1 block text-sm font-medium">Altura (cm)</label>
           <input
+            id="produto-alturaCm"
             type="number"
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
             value={form.alturaCm}
@@ -225,8 +247,9 @@ export function ProdutoAdminForm({
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Largura (cm)</label>
+          <label htmlFor="produto-larguraCm" className="mb-1 block text-sm font-medium">Largura (cm)</label>
           <input
+            id="produto-larguraCm"
             type="number"
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
             value={form.larguraCm}
@@ -234,8 +257,9 @@ export function ProdutoAdminForm({
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Comprimento (cm)</label>
+          <label htmlFor="produto-comprimentoCm" className="mb-1 block text-sm font-medium">Comprimento (cm)</label>
           <input
+            id="produto-comprimentoCm"
             type="number"
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
             value={form.comprimentoCm}
@@ -275,15 +299,24 @@ export function ProdutoAdminForm({
         required
       />
 
-      {erro && <p className="text-sm text-red-600">{erro}</p>}
+      {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
 
-      <button
-        type="submit"
-        disabled={enviando}
-        className="rounded-md bg-forest-700 px-5 py-2.5 font-heading font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 disabled:opacity-50"
-      >
-        {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Criar produto"}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          disabled={enviando}
+          aria-busy={enviando}
+          className="min-h-11 rounded-md bg-forest-700 px-5 font-heading font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50"
+        >
+          {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Criar produto"}
+        </button>
+        <Link
+          href="/admin/produtos"
+          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+        >
+          Cancelar
+        </Link>
+      </div>
     </form>
   );
 }

@@ -31,3 +31,17 @@ export const STATUS_LABELS: Record<string, string> = {
   pago: "Pago",
   recusado: "Recusado",
 };
+
+export const CATEGORIAS_PRODUTO = [
+  { valor: "jersey", label: "Jersey" },
+  { valor: "regata", label: "Regata" },
+  { valor: "camiseta", label: "Camiseta" },
+  { valor: "agasalho", label: "Agasalho" },
+  { valor: "bone", label: "Boné" },
+  { valor: "acessorio", label: "Acessório" },
+  { valor: "outro", label: "Outro" },
+] as const;
+
+export function rotuloCategoria(valor: string) {
+  return CATEGORIAS_PRODUTO.find((c) => c.valor === valor)?.label ?? valor;
+}
