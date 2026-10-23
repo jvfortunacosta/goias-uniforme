@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export type JogoFormData = {
@@ -71,9 +72,10 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
     <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="mb-1 block text-sm font-medium">Temporada</label>
+          <label htmlFor="jogo-temporada" className="mb-1 block text-sm font-medium">Temporada</label>
           <select
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            id="jogo-temporada"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.temporada}
             onChange={(e) => setForm((f) => ({ ...f, temporada: e.target.value }))}
           >
@@ -82,10 +84,11 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Data e hora</label>
+          <label htmlFor="jogo-data" className="mb-1 block text-sm font-medium">Data e hora</label>
           <input
+            id="jogo-data"
             type="datetime-local"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.dataHora}
             onChange={(e) => setForm((f) => ({ ...f, dataHora: e.target.value }))}
           />
@@ -93,26 +96,29 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium">Adversário</label>
+        <label htmlFor="jogo-adversario" className="mb-1 block text-sm font-medium">Adversário</label>
         <input
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+          id="jogo-adversario"
+          className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
           value={form.adversario}
           onChange={(e) => setForm((f) => ({ ...f, adversario: e.target.value }))}
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium">Local</label>
+        <label htmlFor="jogo-local" className="mb-1 block text-sm font-medium">Local</label>
         <input
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+          id="jogo-local"
+          className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
           value={form.local}
           onChange={(e) => setForm((f) => ({ ...f, local: e.target.value }))}
         />
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
         <input
           type="checkbox"
+          className="h-4 w-4 accent-forest-700"
           checked={form.mandante}
           onChange={(e) => setForm((f) => ({ ...f, mandante: e.target.checked }))}
         />
@@ -121,10 +127,15 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="mb-1 block text-sm font-medium">Gols/pontos pró (opcional)</label>
+          <label htmlFor="jogo-pontos-pro" className="mb-1 block text-sm font-medium">
+            Pontos do Goiás F.A. <span className="font-normal text-slate-600">(opcional)</span>
+          </label>
           <input
+            id="jogo-pontos-pro"
+            min={0}
+            inputMode="numeric"
             type="number"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.golsPro ?? ""}
             onChange={(e) =>
               setForm((f) => ({
@@ -135,10 +146,15 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Gols/pontos contra (opcional)</label>
+          <label htmlFor="jogo-pontos-contra" className="mb-1 block text-sm font-medium">
+            Pontos do adversário <span className="font-normal text-slate-600">(opcional)</span>
+          </label>
           <input
+            id="jogo-pontos-contra"
+            min={0}
+            inputMode="numeric"
             type="number"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-forest-500 focus:outline-none"
+            className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.golsContra ?? ""}
             onChange={(e) =>
               setForm((f) => ({
@@ -150,24 +166,36 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
         <input
           type="checkbox"
+          className="h-4 w-4 accent-forest-700"
           checked={form.ativo}
           onChange={(e) => setForm((f) => ({ ...f, ativo: e.target.checked }))}
         />
         Ativo (visível na agenda)
       </label>
 
-      {erro && <p className="text-sm text-red-600">{erro}</p>}
+      {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
 
-      <button
-        type="submit"
-        disabled={enviando}
-        className="rounded-md bg-forest-700 px-5 py-2.5 font-heading text-sm font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 disabled:opacity-50"
-      >
-        {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Adicionar jogo"}
-      </button>
+      <p className="-mt-2 text-xs text-slate-600">Preencha os pontos depois do jogo pra mostrar o placar.</p>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          disabled={enviando}
+          aria-busy={enviando}
+          className="min-h-11 rounded-md bg-forest-700 px-5 font-heading text-sm font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50"
+        >
+          {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Adicionar jogo"}
+        </button>
+        <Link
+          href="/admin/agenda"
+          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+        >
+          Cancelar
+        </Link>
+      </div>
     </form>
   );
 }
