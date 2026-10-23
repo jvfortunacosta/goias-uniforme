@@ -92,3 +92,7 @@ export function isValidCpf(cpf: string): boolean {
 
   return d1 === parseInt(digits[9], 10) && d2 === parseInt(digits[10], 10);
 }
+
+export function miniaturaYoutube(youtubeId: string) {
+  return `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`;
+}
