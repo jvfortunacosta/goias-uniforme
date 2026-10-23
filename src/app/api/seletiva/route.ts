@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { MENSAGEM_SELETIVA_ENCERRADA, seletivaEstaAberta } from "@/lib/loja";
+import {
+  converterAlturaCm,
+  erroAltura,
+  erroNascimento,
+  erroNome,
+  erroPeso,
+  erroTelefone,
+} from "@/lib/seletivaValidacao";
 
 export const dynamic = "force-dynamic";
 
@@ -36,11 +44,18 @@ export async function POST(req: NextRequest) {
 
   const data = parsed.data;
 
-  // Gente costuma digitar a altura em metros (ex: 1,75). Nenhuma altura
-  // humana em centímetros é menor que 10, então um valor abaixo disso é
-  // tratado como metro e convertido, em vez de simplesmente arredondado.
-  const alturaCm =
-    data.alturaCm < 10 ? Math.round(data.alturaCm * 100) : Math.round(data.alturaCm);
+  // Mesmas regras do formulário (valem só para inscrições novas). A altura
+  // em metros (1,75) é convertida pra centímetros antes de validar.
+  const erroValidacao =
+    erroNome(data.nomeCompleto) ??
+    erroNascimento(data.dataNascimento) ??
+    erroAltura(data.alturaCm) ??
+    erroPeso(data.pesoKg) ??
+    erroTelefone(data.telefone);
+  if (erroValidacao) {
+    return NextResponse.json({ error: erroValidacao }, { status: 400 });
+  }
+  const alturaCm = converterAlturaCm(data.alturaCm)!;
 
   const inscricao = await prisma.inscricaoSeletiva.create({
     data: {
