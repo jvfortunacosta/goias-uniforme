@@ -19,6 +19,10 @@ model Produto {
   nome                  String
   descricao             String
   precoCents            Int
+  // Promoção: preço "de" que aparece riscado ao lado de precoCents (o valor cobrado).
+  // Só vale quando é maior que precoCents; vazio = sem promoção.
+  precoOriginalCents    Int?
+  seloPromocao          String?
   imagemUrl             String
   categoria             String
   tamanhos              String[]

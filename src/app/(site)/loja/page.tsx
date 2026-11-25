@@ -2,8 +2,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { prisma } from "@/lib/prisma";
 import { getConfiguracaoLoja, vendasEstaoAbertas } from "@/lib/loja";
-import { formatCents } from "@/lib/format";
+import { promocaoDoProduto } from "@/lib/promocao";
 import { Scoreboard } from "@/components/Scoreboard";
+import { PrecoProduto, SeloPromocao } from "@/components/PrecoProduto";
 
 export const dynamic = "force-dynamic";
 
@@ -72,30 +73,34 @@ export default async function CatalogoPage() {
         </h2>
 
         <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2">
-          {produtos.map((produto) => (
-            <Link
-              key={produto.id}
-              href={`/produtos/${produto.id}`}
-              className="group overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-forest-500 hover:shadow-lg"
-            >
-              <div className="mx-auto flex w-fit justify-center overflow-hidden bg-slate-100">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={produto.imagemUrl}
-                  alt={produto.nome}
-                  className="max-h-96 w-auto object-contain transition group-hover:scale-[1.03]"
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3 p-4">
-                <h3 className="font-heading font-bold uppercase tracking-wide">
-                  {produto.nome}
-                </h3>
-                <p className="font-display text-2xl text-forest-700">
-                  {formatCents(produto.precoCents)}
-                </p>
-              </div>
-            </Link>
-          ))}
+          {produtos.map((produto) => {
+            const promocao = promocaoDoProduto(produto);
+            return (
+              <Link
+                key={produto.id}
+                href={`/produtos/${produto.id}`}
+                className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-forest-500 hover:shadow-lg"
+              >
+                {promocao && (
+                  <SeloPromocao promocao={promocao} className="absolute left-3 top-3 z-10" />
+                )}
+                <div className="mx-auto flex w-fit justify-center overflow-hidden bg-slate-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={produto.imagemUrl}
+                    alt={produto.nome}
+                    className="max-h-96 w-auto object-contain transition group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 p-4">
+                  <h3 className="font-heading font-bold uppercase tracking-wide">
+                    {produto.nome}
+                  </h3>
+                  <PrecoProduto precoCents={produto.precoCents} promocao={promocao} />
+                </div>
+              </Link>
+            );
+          })}
         </div>
 
         {produtos.length === 0 && (

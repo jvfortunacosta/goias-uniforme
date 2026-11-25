@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getConfiguracaoLoja, vendasEstaoAbertas } from "@/lib/loja";
-import { formatCents } from "@/lib/format";
+import { promocaoDoProduto } from "@/lib/promocao";
 import { ProdutoForm } from "@/components/ProdutoForm";
+import { PrecoProduto, SeloPromocao } from "@/components/PrecoProduto";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export default async function ProdutoPage({
   if (!produto || !produto.ativo) notFound();
 
   const aberto = vendasEstaoAbertas(config);
+  const promocao = promocaoDoProduto(produto);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
@@ -40,9 +42,10 @@ export default async function ProdutoPage({
           <h1 className="font-heading text-2xl font-bold uppercase tracking-wide">
             {produto.nome}
           </h1>
-          <p className="mt-2 font-display text-3xl text-forest-700">
-            {formatCents(produto.precoCents)}
-          </p>
+          {promocao && <SeloPromocao promocao={promocao} className="mt-3" />}
+          <div className="mt-2">
+            <PrecoProduto precoCents={produto.precoCents} promocao={promocao} grande />
+          </div>
           <p className="mt-4 text-slate-600">{produto.descricao}</p>
           <p className="mt-2 text-sm text-slate-500">
             Frete por conta do comprador.

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatCents } from "@/lib/format";
 import { rotuloCategoria } from "@/lib/constants";
+import { promocaoDoProduto } from "@/lib/promocao";
 import { Selo } from "@/components/ChipsFiltro";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function AdminProdutosPage() {
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           {produtos.map((produto) => {
             const venda = vendasPorProduto.get(produto.id);
+            const promocao = promocaoDoProduto(produto);
             return (
               <li key={produto.id} className="relative flex items-center gap-4 p-4 transition-colors hover:bg-slate-50">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -68,6 +70,12 @@ export default async function AdminProdutosPage() {
                   </div>
                   <p className="mt-0.5 text-sm text-slate-600">
                     {rotuloCategoria(produto.categoria)} · {formatCents(produto.precoCents)}
+                    {promocao && (
+                      <>
+                        {" "}(de <s>{formatCents(promocao.originalCents)}</s>, -{promocao.percentual}%
+                        {promocao.selo && ` ${promocao.selo}`})
+                      </>
+                    )}
                     {produto.cores.length > 0 && ` · ${produto.cores.join(", ")}`}
                   </p>
                   <p className="mt-0.5 truncate text-xs text-slate-500">
