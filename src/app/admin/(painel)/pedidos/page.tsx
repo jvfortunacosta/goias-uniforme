@@ -7,9 +7,9 @@ export const dynamic = "force-dynamic";
 export default async function AdminPedidosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; pedido?: string }>;
+  searchParams: Promise<{ aba?: string; q?: string; pedido?: string }>;
 }) {
-  const { status, q, pedido } = await searchParams;
+  const { aba, q, pedido } = await searchParams;
 
   const pedidos = await prisma.pedido.findMany({
     orderBy: { dataCriacao: "desc" },
@@ -31,8 +31,8 @@ export default async function AdminPedidosPage({
       </div>
 
       <PedidosAdminLista
-        compras={agruparPedidos(pedidos)}
-        statusInicial={status ?? "todos"}
+        compras={agruparPedidos(pedidos, new Date())}
+        abaInicial={aba ?? ""}
         buscaInicial={q ?? ""}
         pedidoInicial={pedido ?? ""}
       />

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatCents } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/constants";
+import { CarrinhoPedidoPago } from "@/components/CarrinhoPedidoPago";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function PedidoPage({
 
   return (
     <div className="mx-auto max-w-xl px-4 py-10">
+      {pedido.statusPedido === "pago" && <CarrinhoPedidoPago pedidoId={pedido.id} />}
       <p className="font-heading text-xs font-bold uppercase tracking-widest text-forest-700">
         Pedido #{pedido.id.slice(0, 8)}
       </p>

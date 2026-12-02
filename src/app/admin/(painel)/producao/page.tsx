@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { BotaoImprimir } from "@/components/BotaoImprimir";
-import { carregarItensProducao, codigoPedido, ordemTamanho, resumirPorProduto } from "@/lib/producao";
+import { carregarItensProducao, numeroPedido, ordemTamanho, resumirPorProduto } from "@/lib/producao";
 
 export const dynamic = "force-dynamic";
 
 const botaoSecundario =
   "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500";
 
-function LinkPedido({ id, bloco = false }: { id: string; bloco?: boolean }) {
+function LinkPedido({ id, numero, bloco = false }: { id: string; numero: number; bloco?: boolean }) {
   return (
     <Link
       href={`/admin/pedidos?pedido=${id}`}
@@ -15,7 +15,7 @@ function LinkPedido({ id, bloco = false }: { id: string; bloco?: boolean }) {
         bloco ? "inline-flex min-h-11 items-center" : ""
       }`}
     >
-      #{codigoPedido(id)}
+      {numeroPedido(numero)}
     </Link>
   );
 }
@@ -48,7 +48,7 @@ export default async function ProducaoPage() {
           </a>
         </div>
       </div>
-      <p className="mb-6 text-sm text-slate-600">Baseado apenas em pedidos com pagamento confirmado.</p>
+      <p className="mb-6 text-sm text-slate-600">Baseado apenas em pedidos com pagamento confirmado. Pedidos arquivados ficam de fora.</p>
 
       <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
@@ -79,7 +79,7 @@ export default async function ProducaoPage() {
           <ul className="mt-2 space-y-1 text-sm">
             {comAlerta.map((i) => (
               <li key={i.id}>
-                <LinkPedido id={i.pedidoId} /> · {i.nomeProduto} {i.tamanho ?? ""} ({i.pedido.clienteNome}):{" "}
+                <LinkPedido id={i.pedidoId} numero={i.pedido.numero} /> · {i.nomeProduto} {i.tamanho ?? ""} ({i.pedido.clienteNome}):{" "}
                 <strong>{i.alertas.join(", ")}</strong>
               </li>
             ))}
@@ -164,13 +164,13 @@ export default async function ProducaoPage() {
                   <td className="px-4 py-2.5">{item.cor ?? <span className="text-amber-800">Sem cor</span>}</td>
                   <td className="px-4 py-2.5">{item.tamanho ?? "-"}</td>
                   <td className="px-4 py-2.5 font-medium">
-                    {item.nomePersonalizado || <span className="text-amber-800">Falta o nome</span>}
+                    {item.nomePersonalizado?.toUpperCase() || <span className="text-amber-800">Falta o nome</span>}
                   </td>
                   <td className="px-4 py-2.5 tabular-nums">
                     {item.numeroPersonalizado || <span className="text-amber-800">Falta o número</span>}
                   </td>
                   <td className="px-4 py-0.5">
-                    <LinkPedido id={item.pedidoId} bloco />
+                    <LinkPedido id={item.pedidoId} numero={item.pedido.numero} bloco />
                   </td>
                 </tr>
               ))}

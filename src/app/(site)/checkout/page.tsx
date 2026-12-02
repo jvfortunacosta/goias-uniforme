@@ -29,7 +29,7 @@ const ENDERECO_VAZIO: Endereco = {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { itens, totalCents, limpar } = useCart();
+  const { itens, totalCents, registrarPedidoEmAberto } = useCart();
 
   const [nome, setNome] = useState("");
   const [cpf, setCpf] = useState("");
@@ -44,6 +44,16 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (itens.length === 0) router.replace("/carrinho");
   }, [itens.length, router]);
+
+  // Voltou do Mercado Pago pelo botão "voltar": a página pode ser restaurada
+  // do cache ainda com "Enviando...". Libera o botão de novo.
+  useEffect(() => {
+    const aoVoltar = (e: PageTransitionEvent) => {
+      if (e.persisted) setEnviando(false);
+    };
+    window.addEventListener("pageshow", aoVoltar);
+    return () => window.removeEventListener("pageshow", aoVoltar);
+  }, []);
 
   async function buscarCep(cepDigitado: string) {
     const cepLimpo = cepDigitado.replace(/\D/g, "");
@@ -129,7 +139,8 @@ export default function CheckoutPage() {
         return;
       }
 
-      limpar();
+      // O carrinho continua cheio até o pagamento ser confirmado (ver CartContext).
+      registrarPedidoEmAberto(data.pedidoId, itens.map((i) => i.itemId));
       window.location.href = data.linkPagamento;
     } catch {
       setErro("Falha de conexão. Tente novamente.");

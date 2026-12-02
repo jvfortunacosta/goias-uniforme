@@ -1,13 +1,13 @@
 import { prisma } from "./prisma";
 import { ORDEM_TAMANHOS } from "./constants";
-import { codigoPedido } from "./pedidosAgrupados";
+import { numeroPedido } from "./pedidosAgrupados";
 
-// Itens de pedidos pagos, base do resumo de produção e do export.
+// Itens de pedidos pagos e não arquivados, base do resumo de produção e do export.
 export async function carregarItensProducao() {
   const itens = await prisma.itemPedido.findMany({
-    where: { pedido: { statusPedido: "pago" } },
+    where: { pedido: { statusPedido: "pago", arquivadoEm: null } },
     include: {
-      pedido: { select: { id: true, clienteNome: true, statusOperacional: true } },
+      pedido: { select: { id: true, numero: true, clienteNome: true, statusOperacional: true } },
       produto: { select: { cores: true } },
     },
   });
@@ -39,7 +39,7 @@ export function ordemTamanho(tamanho: string | null) {
 export type LinhaResumo = { cor: string; tamanho: string; quantidade: number };
 
 /** Quantidade por produto, cor e tamanho, com total por produto. */
-export function resumirPorProduto(itens: ItemProducao[]) {
+export function resumirPorProduto(itens: Pick<ItemProducao, "nomeProduto" | "cor" | "tamanho">[]) {
   const produtos = new Map<string, Map<string, LinhaResumo>>();
   for (const item of itens) {
     const linhas = produtos.get(item.nomeProduto) ?? new Map<string, LinhaResumo>();
@@ -59,4 +59,4 @@ export function resumirPorProduto(itens: ItemProducao[]) {
     });
 }
 
-export { codigoPedido };
+export { numeroPedido };

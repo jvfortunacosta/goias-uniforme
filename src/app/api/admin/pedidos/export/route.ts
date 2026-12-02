@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { celulaCsv } from "@/lib/csv";
 import { formatCents, formatDataHora } from "@/lib/format";
+import {
+  numeroPedido,
+  ROTULO_OPERACIONAL,
+  rotuloPagamento,
+  type StatusOperacional,
+} from "@/lib/pedidosAgrupados";
 
 const STATUS_VALIDOS = [
   "aguardando_pagamento",
@@ -15,16 +21,19 @@ export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get("status");
   const filtro = status && STATUS_VALIDOS.includes(status) ? status : undefined;
 
+  // Pedidos arquivados (testes, descartados) ficam fora do CSV.
   const pedidos = await prisma.pedido.findMany({
-    where: filtro ? { statusPedido: filtro } : undefined,
-    orderBy: { dataCriacao: "desc" },
+    where: { arquivadoEm: null, ...(filtro ? { statusPedido: filtro } : {}) },
+    orderBy: { numero: "desc" },
     include: { itens: true },
   });
 
   const cabecalho = [
+    "Número",
     "Pedido",
     "Data",
     "Status",
+    "Andamento",
     "Cliente",
     "CPF",
     "E-mail",
@@ -38,6 +47,8 @@ export async function GET(req: NextRequest) {
     "Preço unitário",
     "Pagamento",
     "Parcelas",
+    "Envio",
+    "Rastreio",
     "Frete",
     "Total do pedido",
   ];
@@ -60,9 +71,15 @@ export async function GET(req: NextRequest) {
     for (const item of pedido.itens) {
       linhas.push(
         [
+          numeroPedido(pedido.numero),
           pedido.id,
           formatDataHora(pedido.dataCriacao),
           pedido.statusPedido,
+          pedido.statusOperacional
+            ? (ROTULO_OPERACIONAL[pedido.statusOperacional as StatusOperacional] ?? pedido.statusOperacional)
+            : pedido.statusPedido === "pago"
+              ? "A produzir"
+              : "",
           pedido.clienteNome,
           pedido.clienteCpf,
           pedido.clienteEmail,
@@ -71,11 +88,13 @@ export async function GET(req: NextRequest) {
           item.nomeProduto,
           item.tamanho ?? "",
           item.cor ?? "",
-          item.nomePersonalizado ?? "",
+          item.nomePersonalizado?.toUpperCase() ?? "",
           item.numeroPersonalizado ?? "",
           formatCents(item.precoUnitarioCents),
-          pedido.metodoPagamento,
+          rotuloPagamento(pedido),
           String(pedido.parcelas),
+          pedido.freteServico ?? "",
+          pedido.codigoRastreio ?? "",
           formatCents(pedido.freteCents),
           formatCents(pedido.valorTotalCents),
         ]

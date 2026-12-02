@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { celulaCsv } from "@/lib/csv";
-import { carregarItensProducao, codigoPedido, ordemTamanho } from "@/lib/producao";
+import { carregarItensProducao, numeroPedido, ordemTamanho } from "@/lib/producao";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +18,9 @@ export async function GET() {
       i.nomeProduto,
       i.cor ?? "",
       i.tamanho ?? "",
-      i.nomePersonalizado ?? "",
+      i.nomePersonalizado?.toUpperCase() ?? "",
       i.numeroPersonalizado ?? "",
-      `#${codigoPedido(i.pedido.id)}`,
+      numeroPedido(i.pedido.numero),
       i.pedido.clienteNome,
       i.alertas.join(", "),
     ]),

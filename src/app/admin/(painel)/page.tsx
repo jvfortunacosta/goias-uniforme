@@ -92,14 +92,21 @@ export default async function AdminInicioPage() {
   const blocos: React.ReactNode[] = [];
 
   if (pode("pedidos")) {
+    // Pedidos arquivados (testes, descartados) não entram em nenhuma contagem.
     const [criadosHoje, pagosHoje, aguardandoProducao, pendentes] = await Promise.all([
-      prisma.pedido.count({ where: { dataCriacao: { gte: hoje } } }),
+      prisma.pedido.count({ where: { arquivadoEm: null, dataCriacao: { gte: hoje } } }),
       prisma.pedido.findMany({
-        where: { statusPedido: "pago", dataPagamento: { gte: hoje } },
+        where: { arquivadoEm: null, statusPedido: "pago", dataPagamento: { gte: hoje } },
         select: { valorTotalCents: true },
       }),
-      prisma.pedido.count({ where: { statusPedido: "pago", statusOperacional: null } }),
-      prisma.pedido.count({ where: { statusPedido: { in: ["aguardando_pagamento", "aguardando_pix", "processando"] }, dataCriacao: { gte: hoje } } }),
+      prisma.pedido.count({ where: { arquivadoEm: null, statusPedido: "pago", statusOperacional: null } }),
+      prisma.pedido.count({
+        where: {
+          arquivadoEm: null,
+          statusPedido: { in: ["aguardando_pagamento", "aguardando_pix", "processando"] },
+          dataCriacao: { gte: hoje },
+        },
+      }),
     ]);
     const aberta = vendasEstaoAbertas(config);
     blocos.push(
@@ -114,7 +121,7 @@ export default async function AdminInicioPage() {
           { rotulo: "Pagos hoje", valor: String(pagosHoje.length) },
           { rotulo: "Recebido hoje", valor: formatCents(pagosHoje.reduce((t, p) => t + p.valorTotalCents, 0)) },
           {
-            rotulo: "Aguardando produção",
+            rotulo: "A produzir",
             valor: String(aguardandoProducao),
             detalhe: "pedidos pagos sem andamento",
             destaque: aguardandoProducao > 0,

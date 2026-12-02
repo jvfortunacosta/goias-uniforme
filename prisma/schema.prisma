@@ -42,6 +42,8 @@ model Produto {
 
 model Pedido {
   id                      String       @id @default(cuid())
+  // Número curto do admin (#0034), na ordem em que os pedidos foram criados.
+  numero                  Int          @unique @default(autoincrement())
   mercadopagoPaymentId    String?
   mercadopagoPreferenceId String?
   linkPagamento           String?      @db.Text
@@ -74,6 +76,8 @@ model Pedido {
   statusOperacional       String?
   statusOperacionalEm     DateTime?
   codigoRastreio          String?
+  // Pedido de teste ou descartado: sai das listas, das contagens e da produção.
+  arquivadoEm             DateTime?
 
   @@index([statusPedido])
   @@index([mercadopagoPaymentId])
