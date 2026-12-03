@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
           items: [itemSeletiva(inscricao)],
           payer: { first_name: primeiroNome, last_name: sobrenome, phone: telefone },
         },
-        description: "Inscrição Seletiva Goiás F.A. 2026",
+        description: itemSeletiva(inscricao).title,
         statement_descriptor: "GOIASFA",
         external_reference: inscricao.id,
         notification_url: `${siteUrl}/api/webhooks/mercadopago`,

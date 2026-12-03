@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { YoutubeEmbed } from "@/components/YoutubeEmbed";
 import { formatDataHora } from "@/lib/format";
 import { seletivaEstaAberta } from "@/lib/loja";
+import { EDICAO_ATUAL as seletiva } from "@/lib/seletivaEvento";
 
 export const dynamic = "force-dynamic";
 
@@ -72,12 +73,12 @@ export default async function HomePage() {
                   Inscrições abertas
                 </p>
                 <h2 className="mt-2 font-display text-3xl uppercase text-chalk sm:text-4xl">
-                  Seletiva Goiás FA 2026
+                  {seletiva.titulo}
                 </h2>
-                <p className="mt-3 max-w-xl text-sm text-chalk/70">
-                  Futebol Americano a partir de 16 anos e Flag Football a partir de 13
-                  anos. Sem experiência prévia necessária.
+                <p className="mt-2 font-medium text-chalk">
+                  {seletiva.data} · {seletiva.local}
                 </p>
+                <p className="mt-3 max-w-xl text-sm text-chalk/70">{seletiva.publico}</p>
               </div>
               <Link
                 href="/seletiva"

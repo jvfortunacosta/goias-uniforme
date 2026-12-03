@@ -21,7 +21,7 @@ export function formatarTelefone(telefone: string) {
 export function linkWhatsApp(
   telefone: string,
   nomeCompleto: string,
-  assunto = "sobre a sua inscrição na Seletiva 2026"
+  assunto = "sobre a sua inscrição na seletiva"
 ) {
   const d = normalizarTelefone(telefone).replace(/^0/, "");
   if (d.length !== 10 && d.length !== 11) return null;

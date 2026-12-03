@@ -1,4 +1,5 @@
 import type { InscricaoSeletiva } from "@prisma/client";
+import { edicaoDaInscricao } from "./seletivaEvento";
 
 // O antifraude do Mercado Pago recusa como cc_rejected_high_risk pagamentos de
 // cartão que chegam só com e-mail e CPF. Mandar nome, telefone e o item
@@ -17,10 +18,11 @@ export function dadosPagadorSeletiva(inscricao: InscricaoSeletiva) {
 }
 
 export function itemSeletiva(inscricao: InscricaoSeletiva) {
+  const edicao = edicaoDaInscricao(inscricao);
   return {
-    id: "seletiva-2026",
-    title: "Inscrição Seletiva Goiás F.A. 2026",
-    description: "Inscrição + camiseta da Seletiva Goiás F.A. 2026",
+    id: `seletiva-${edicao.id}`,
+    title: `Inscrição ${edicao.titulo}`,
+    description: `Inscrição + camiseta da ${edicao.titulo}, ${edicao.data}`,
     category_id: "tickets",
     quantity: 1,
     unit_price: inscricao.valorCents / 100,

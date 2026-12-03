@@ -2,8 +2,10 @@ import { SeletivaForm, type RetornoCheckout } from "@/components/SeletivaForm";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getConfiguracaoLoja, seletivaAbertaAgora } from "@/lib/loja";
+import { formatCents } from "@/lib/format";
+import { EDICAO_ATUAL as edicao } from "@/lib/seletivaEvento";
 
-export const metadata = { title: "Seletiva 2026 - Goiás F.A." };
+export const metadata = { title: "Seletiva - Goiás F.A." };
 
 type SearchParams = {
   external_reference?: string;
@@ -55,36 +57,45 @@ export default async function SeletivaPage({ searchParams }: { searchParams: Sea
           <h1 className="mt-3 font-display text-4xl uppercase leading-[0.95] text-chalk sm:text-6xl">
             Seletiva Goiás F.A.
           </h1>
-          <p className="mt-4 max-w-xl text-chalk/70">
-            Futebol Americano a partir de 16 anos e Flag Football a partir de 13
-            anos. Sem experiência prévia necessária.
-          </p>
+          <p className="mt-4 max-w-xl text-chalk/70">{edicao.publico}</p>
 
           <dl className="mt-8 grid grid-cols-1 gap-4 text-chalk sm:grid-cols-2">
             <div>
               <dt className="text-xs uppercase tracking-widest text-chalk/50">Data</dt>
-              <dd className="font-medium">21/10/2026, às 20:30</dd>
+              <dd className="font-medium">{edicao.data}</dd>
             </div>
             <div>
               <dt className="text-xs uppercase tracking-widest text-chalk/50">Local</dt>
-              <dd className="font-medium">Clube Oásis (C-197 - St. Bueno)</dd>
+              <dd className="font-medium">
+                {edicao.local}
+                {edicao.mapaUrl && (
+                  <>
+                    {" "}
+                    <a
+                      href={edicao.mapaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="whitespace-nowrap text-pitch underline underline-offset-2 hover:text-pitch-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pitch"
+                    >
+                      Ver no mapa
+                    </a>
+                  </>
+                )}
+              </dd>
             </div>
             <div>
               <dt className="text-xs uppercase tracking-widest text-chalk/50">
                 Inscrição + camiseta
               </dt>
-              <dd className="font-medium">R$ 50</dd>
+              <dd className="font-medium">{formatCents(edicao.valorCents)}</dd>
             </div>
             <div>
               <dt className="text-xs uppercase tracking-widest text-chalk/50">Formato</dt>
-              <dd className="font-medium">Exercícios de força e agilidade</dd>
+              <dd className="font-medium">{edicao.formato}</dd>
             </div>
           </dl>
 
-          <p className="mt-6 max-w-xl text-sm text-chalk/60">
-            Necessário uso de chuteira society ou tênis. Proibido chuteira de cravo e
-            roupas vermelhas.
-          </p>
+          <p className="mt-6 max-w-xl text-sm text-chalk/60">{edicao.aviso}</p>
         </div>
       </section>
 

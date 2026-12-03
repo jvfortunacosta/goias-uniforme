@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { MENSAGEM_SELETIVA_ENCERRADA, seletivaEstaAberta } from "@/lib/loja";
+import { EDICAO_ATUAL } from "@/lib/seletivaEvento";
 import {
   converterAlturaCm,
   erroAltura,
@@ -72,6 +73,7 @@ export async function POST(req: NextRequest) {
       tempoPratica: data.praticaEsporte ? data.tempoPratica || null : null,
       indicadoPorAtleta: data.indicadoPorAtleta,
       nomeIndicacao: data.indicadoPorAtleta ? data.nomeIndicacao || null : null,
+      valorCents: EDICAO_ATUAL.valorCents,
     },
   });
 

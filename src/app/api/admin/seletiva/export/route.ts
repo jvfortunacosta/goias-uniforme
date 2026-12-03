@@ -2,15 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { celulaCsv } from "@/lib/csv";
 import { formatCents, formatDataHora } from "@/lib/format";
+import { edicaoPorId, filtroDaEdicao } from "@/lib/seletivaEvento";
 
 const STATUS_VALIDOS = ["pendente", "pago", "recusado"];
 
 export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get("status");
   const filtro = status && STATUS_VALIDOS.includes(status) ? status : undefined;
+  const edicao = edicaoPorId(req.nextUrl.searchParams.get("edicao"));
 
   const inscricoes = await prisma.inscricaoSeletiva.findMany({
-    where: { excluidoEm: null, ...(filtro ? { statusPagamento: filtro } : {}) },
+    where: { excluidoEm: null, ...filtroDaEdicao(edicao), ...(filtro ? { statusPagamento: filtro } : {}) },
     orderBy: { criadoEm: "desc" },
   });
 
@@ -65,7 +67,7 @@ export async function GET(req: NextRequest) {
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="seletiva-goiasfa-${new Date()
+      "Content-Disposition": `attachment; filename="seletiva-goiasfa-${edicao.id}-${new Date()
         .toISOString()
         .slice(0, 10)}.csv"`,
     },

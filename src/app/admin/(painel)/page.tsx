@@ -5,6 +5,7 @@ import { getAdminSession, temPermissao } from "@/lib/auth";
 import { formatCents } from "@/lib/format";
 import { getConfiguracaoLoja, seletivaAbertaAgora, vendasEstaoAbertas } from "@/lib/loja";
 import { agruparPorAtleta } from "@/lib/seletivaAtletas";
+import { filtroDaEdicao, EDICAO_ATUAL } from "@/lib/seletivaEvento";
 
 export const dynamic = "force-dynamic";
 
@@ -132,7 +133,9 @@ export default async function AdminInicioPage() {
   }
 
   if (pode("seletiva")) {
-    const inscricoes = await prisma.inscricaoSeletiva.findMany({ where: { excluidoEm: null } });
+    const inscricoes = await prisma.inscricaoSeletiva.findMany({
+      where: { excluidoEm: null, ...filtroDaEdicao(EDICAO_ATUAL) },
+    });
     const atletas = agruparPorAtleta(inscricoes);
     const aberta = seletivaAbertaAgora(config);
     blocos.push(

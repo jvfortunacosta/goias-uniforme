@@ -447,8 +447,8 @@ export function SeletivaForm({ retorno }: { retorno?: RetornoCheckout }) {
           Inscrição confirmada!
         </p>
         <p className="mt-2 text-sm">
-          Seu pagamento foi aprovado e sua vaga na Seletiva Goiás F.A. 2026 está
-          garantida. Te enviamos um e-mail com os detalhes.
+          Seu pagamento foi aprovado e sua vaga na seletiva está garantida. Te
+          enviamos um e-mail com os detalhes.
         </p>
       </div>
     );
