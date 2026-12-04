@@ -9,8 +9,9 @@
 //   juntos nas bolinhas de cor.
 // - produtoId: id do produto no banco. A arara da loja pega nome e preço dele
 //   e esconde a camisa se o produto estiver inativo.
-// - href: página do produto. O ?cor= já deixa a cor marcada no formulário
-//   e precisa ter o nome exato da cor cadastrada no admin.
+// - corProduto: nome exato da cor cadastrada no admin (ex.: "Branco"). O
+//   link do slide abre a página do produto com essa cor marcada, e a página
+//   do produto usa a imagem do slide quando essa cor é escolhida.
 
 export type SlideHero = {
   id: string;
@@ -23,8 +24,12 @@ export type SlideHero = {
   palavra: string;
   titulo: string;
   texto: string;
-  href: string;
+  corProduto: string;
 };
+
+/** Página do produto com a cor do slide já marcada. */
+export const hrefSlide = (s: SlideHero) =>
+  `/produtos/${s.produtoId}?cor=${encodeURIComponent(s.corProduto)}`;
 
 const VERDE_ESCURO = "#0B1A12";
 const VERDE_GOIAS = "#00703C";
@@ -41,7 +46,7 @@ export const SLIDES_HERO: SlideHero[] = [
     palavra: "HOME",
     titulo: "Jersey Torcedor",
     texto: "A camisa de torcedor do Goiás F.A. no verde de casa. Personalize com nome e número.",
-    href: "/produtos/1?cor=Verde",
+    corProduto: "Verde",
   },
   {
     id: "jersey-branca",
@@ -54,7 +59,7 @@ export const SLIDES_HERO: SlideHero[] = [
     palavra: "AWAY",
     titulo: "Jersey Torcedor",
     texto: "A versão branca, de visitante, com o mesmo corte e personalização de nome e número.",
-    href: "/produtos/1?cor=Branco",
+    corProduto: "Branco",
   },
   {
     id: "regata-verde",
@@ -67,7 +72,7 @@ export const SLIDES_HERO: SlideHero[] = [
     palavra: "FLAG",
     titulo: "Regata Flag Football",
     texto: "A regata oficial do Flag Football, em tecido respirável, no verde do Goiás.",
-    href: "/produtos/2?cor=Verde",
+    corProduto: "Verde",
   },
   {
     id: "regata-branca",
@@ -80,6 +85,6 @@ export const SLIDES_HERO: SlideHero[] = [
     palavra: "VERDE",
     titulo: "Regata Flag Football",
     texto: "A regata do Flag na versão branca. Personalize com nome e número.",
-    href: "/produtos/2?cor=Branca",
+    corProduto: "Branca",
   },
 ];

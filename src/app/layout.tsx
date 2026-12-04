@@ -1,17 +1,29 @@
 import type { Metadata } from "next";
-import { Inter, Montserrat, Anton } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  variable: "--font-montserrat",
-  weight: ["600", "700", "800"],
+// Fontes guardadas no próprio projeto (subconjunto latino, cobre todos os
+// acentos do português). Antes elas vinham do Google Fonts na hora do build,
+// e a Vercel às vezes recebia respostas diferentes nas duas etapas do build:
+// o HTML e o CSS ficavam com nomes de classe diferentes e o site inteiro caía
+// na fonte padrão do navegador (Times).
+const inter = localFont({
+  src: "../fonts/inter-latin.woff2",
+  weight: "100 900",
+  variable: "--font-inter",
+  display: "swap",
 });
-const anton = Anton({
-  subsets: ["latin"],
-  variable: "--font-anton",
+const montserrat = localFont({
+  src: "../fonts/montserrat-latin.woff2",
+  weight: "600 800",
+  variable: "--font-montserrat",
+  display: "swap",
+});
+const anton = localFont({
+  src: "../fonts/anton-latin.woff2",
   weight: "400",
+  variable: "--font-anton",
+  display: "swap",
 });
 
 export const metadata: Metadata = {

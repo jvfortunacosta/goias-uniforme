@@ -6,7 +6,7 @@ import { promocaoDoProduto } from "@/lib/promocao";
 import { Scoreboard } from "@/components/Scoreboard";
 import { PrecoProduto, SeloPromocao } from "@/components/PrecoProduto";
 import { AraraProdutos, type ItemArara } from "@/components/AraraProdutos";
-import { SLIDES_HERO } from "@/lib/heroProdutos";
+import { SLIDES_HERO, hrefSlide } from "@/lib/heroProdutos";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ export default async function CatalogoPage() {
         imagem: slide.imagem,
         nome: produto.nome,
         cor: slide.cor.nome,
-        href: slide.href,
+        href: hrefSlide(slide),
         precoCents: produto.precoCents,
         promocao: promocaoDoProduto(produto),
       },

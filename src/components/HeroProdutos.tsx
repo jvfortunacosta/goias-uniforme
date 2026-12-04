@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
-import { SLIDES_HERO, type SlideHero } from "@/lib/heroProdutos";
+import { SLIDES_HERO, hrefSlide, type SlideHero } from "@/lib/heroProdutos";
 
 // Hero da home com troca animada de produto: o fundo muda de cor, uma palavra
 // gigante aparece atrás e a camisa entra com um pulo. Os slides ficam em
@@ -122,7 +122,8 @@ export function HeroProdutos({ slides = SLIDES_HERO }: { slides?: SlideHero[] })
         tl.fromTo(
           p,
           { x: 0, y: 0, opacity: 1, scale: gsap.utils.random(0.6, 1.2), rotation: (angulo * 180) / Math.PI },
-          { x: dx, y: dy, scale: 0.35, duration: gsap.utils.random(0.6, 0.9), ease: "expo.out" },
+          // Sem immediateRender os respingos só aparecem quando a explosão começa.
+        { x: dx, y: dy, scale: 0.35, duration: gsap.utils.random(0.6, 0.9), ease: "expo.out", immediateRender: false },
           0,
         ).to(p, { opacity: 0, duration: 0.4, ease: "power1.in" }, gsap.utils.random(0.2, 0.4));
       });
@@ -461,7 +462,7 @@ export function HeroProdutos({ slides = SLIDES_HERO }: { slides?: SlideHero[] })
               </p>
               <p className="mt-3 text-sm leading-relaxed text-white/85">{slide.texto}</p>
               <Link
-                href={slide.href}
+                href={hrefSlide(slide)}
                 className="mt-6 inline-block rounded-md bg-pitch px-6 py-3 font-heading text-sm font-bold uppercase tracking-wide text-forest-900 transition hover:bg-pitch-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 Comprar agora

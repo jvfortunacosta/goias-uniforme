@@ -9,9 +9,17 @@ import { TAMANHOS_MASCULINO, TAMANHOS_FEMININO } from "@/lib/constants";
 export function ProdutoForm({
   produto,
   corInicial,
+  cor: corControlada,
+  onCorChange,
+  amostras,
 }: {
   produto: Produto;
   corInicial?: string;
+  /** Cor controlada de fora (palco da página do produto). */
+  cor?: string;
+  onCorChange?: (cor: string) => void;
+  /** Bolinha de cor ao lado do nome, quando conhecida. */
+  amostras?: Record<string, string>;
 }) {
   const { adicionar } = useCart();
 
@@ -25,9 +33,11 @@ export function ProdutoForm({
   const precisaCor = produto.cores.length > 1;
 
   const [tamanho, setTamanho] = useState("");
-  const [cor, setCor] = useState(
+  const [corInterna, setCorInterna] = useState(
     () => produto.cores.find((c) => c.toLowerCase() === corInicial?.toLowerCase()) ?? ""
   );
+  const cor = corControlada ?? corInterna;
+  const setCor = (c: string) => (onCorChange ? onCorChange(c) : setCorInterna(c));
   const [nome, setNome] = useState("");
   const [numero, setNumero] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -131,12 +141,20 @@ export function ProdutoForm({
                 type="button"
                 key={c}
                 onClick={() => setCor(c)}
-                className={`rounded-md border px-3 py-1.5 text-sm ${
+                aria-pressed={cor === c}
+                className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${
                   cor === c
                     ? "border-forest-700 bg-forest-700 text-white"
                     : "border-slate-300 hover:border-forest-400"
                 }`}
               >
+                {amostras?.[c] && (
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-black/25"
+                    style={{ backgroundColor: amostras[c] }}
+                  />
+                )}
                 {c}
               </button>
             ))}
