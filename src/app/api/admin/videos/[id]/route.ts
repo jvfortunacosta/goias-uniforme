@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { registrarAcao } from "@/lib/adminLog";
 import { extrairYoutubeId } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  await prisma.video.delete({ where: { id } });
+  const removido = await prisma.video.delete({ where: { id } });
+  await registrarAcao("video.excluir", `Excluiu o vídeo "${removido.titulo}"`);
   return NextResponse.json({ ok: true });
 }

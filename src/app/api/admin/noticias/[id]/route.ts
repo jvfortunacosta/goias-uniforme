@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { registrarAcao } from "@/lib/adminLog";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function PUT(
     data: {
       ...parsed.data,
       imagemUrl: parsed.data.imagemUrl || null,
-      publicadoEm: new Date(parsed.data.publicadoEm),
+      publicadoEm: new Date(`${parsed.data.publicadoEm}T00:00:00-03:00`),
     },
   });
   return NextResponse.json(noticia);
@@ -55,6 +56,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  await prisma.noticia.delete({ where: { id } });
+  const removida = await prisma.noticia.delete({ where: { id } });
+  await registrarAcao("noticia.excluir", `Excluiu a notícia "${removida.titulo}"`);
   return NextResponse.json({ ok: true });
 }

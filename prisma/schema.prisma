@@ -19,6 +19,10 @@ model Produto {
   nome                  String
   descricao             String
   precoCents            Int
+  // Promoção: preço "de" que aparece riscado ao lado de precoCents (o valor cobrado).
+  // Só vale quando é maior que precoCents; vazio = sem promoção.
+  precoOriginalCents    Int?
+  seloPromocao          String?
   imagemUrl             String
   categoria             String
   tamanhos              String[]
@@ -38,6 +42,8 @@ model Produto {
 
 model Pedido {
   id                      String       @id @default(cuid())
+  // Número curto do admin (#0034), na ordem em que os pedidos foram criados.
+  numero                  Int          @unique @default(autoincrement())
   mercadopagoPaymentId    String?
   mercadopagoPreferenceId String?
   linkPagamento           String?      @db.Text
@@ -66,6 +72,12 @@ model Pedido {
   mercadopagoRaw          Json?
   dataCriacao             DateTime     @default(now())
   dataPagamento           DateTime?
+  // Andamento depois do pagamento: em_producao, pronto, enviado ou retirado.
+  statusOperacional       String?
+  statusOperacionalEm     DateTime?
+  codigoRastreio          String?
+  // Pedido de teste ou descartado: sai das listas, das contagens e da produção.
+  arquivadoEm             DateTime?
 
   @@index([statusPedido])
   @@index([mercadopagoPaymentId])
@@ -89,10 +101,14 @@ model ItemPedido {
 }
 
 model ConfiguracaoLoja {
-  id                   Int       @id @default(1)
-  vendasAbertas        Boolean   @default(true)
-  dataLimite           DateTime?
-  mensagemEncerramento String    @default("As vendas deste lote estão encerradas. Fique de olho para o próximo período de pedidos.")
+  id                           Int       @id @default(1)
+  vendasAbertas                Boolean   @default(true)
+  dataLimite                   DateTime?
+  mensagemEncerramento         String    @default("As vendas deste lote estão encerradas. Fique de olho para o próximo período de pedidos.")
+  // Liga/desliga as inscrições da seletiva (página, destaque da home e APIs).
+  seletivaAberta               Boolean   @default(false)
+  seletivaDataLimite           DateTime?
+  seletivaMensagemEncerramento String    @default("A Seletiva Goiás F.A. 2026 já aconteceu. Obrigado a todos que participaram! Fique de olho no site para a próxima seletiva.")
 }
 
 model AdminUser {
@@ -100,84 +116,104 @@ model AdminUser {
   email            String    @unique
   senhaHash        String
   nome             String
+  // Master vê e gerencia tudo, inclusive outros usuários. Contas não-master
+  // só acessam as seções listadas em permissoes.
+  isMaster         Boolean   @default(false)
+  permissoes       String[]  @default([])
   criadoEm         DateTime  @default(now())
+  ultimoAcessoEm   DateTime?
   tentativasFalhas Int       @default(0)
   bloqueadoAte     DateTime?
 }
 
 model Noticia {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   titulo      String
   resumo      String
-  conteudo    String    @db.Text
+  conteudo    String   @db.Text
   imagemUrl   String?
-  ativo       Boolean   @default(false)
-  publicadoEm DateTime  @default(now())
-  criadoEm    DateTime  @default(now())
+  ativo       Boolean  @default(false)
+  publicadoEm DateTime @default(now())
+  criadoEm    DateTime @default(now())
 
   @@index([ativo, publicadoEm])
 }
 
 model Video {
-  id          String   @id @default(cuid())
-  titulo      String
-  youtubeId   String
-  ordem       Int      @default(0)
-  ativo       Boolean  @default(true)
-  criadoEm    DateTime @default(now())
+  id        String   @id @default(cuid())
+  titulo    String
+  youtubeId String
+  ordem     Int      @default(0)
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now())
 
   @@index([ativo, ordem])
 }
 
 model Jogo {
-  id         String    @id @default(cuid())
+  id         String   @id @default(cuid())
   temporada  String
   adversario String
   dataHora   DateTime
   local      String
-  mandante   Boolean   @default(true)
+  mandante   Boolean  @default(true)
   golsPro    Int?
   golsContra Int?
-  ativo      Boolean   @default(true)
-  criadoEm   DateTime  @default(now())
+  ativo      Boolean  @default(true)
+  criadoEm   DateTime @default(now())
 
   @@index([temporada, dataHora])
 }
 
 model MensagemContato {
-  id        String   @id @default(cuid())
-  nome      String
-  email     String
-  telefone  String
-  assunto   String
-  mensagem  String   @db.Text
-  criadoEm  DateTime @default(now())
+  id       String   @id @default(cuid())
+  nome     String
+  email    String
+  telefone String
+  assunto  String
+  mensagem String   @db.Text
+  criadoEm DateTime @default(now())
 
   @@index([criadoEm])
 }
 
 model InscricaoSeletiva {
-  id                       String    @id @default(cuid())
-  nomeCompleto             String
-  dataNascimento           DateTime
-  alturaCm                 Int
-  pesoKg                   Float
-  cidade                   String
-  email                    String
-  telefone                 String
-  conheceFutebolAmericano  Boolean
-  praticaEsporte           Boolean
-  qualEsporte              String?
-  tempoPratica             String?
-  indicadoPorAtleta        Boolean
-  nomeIndicacao            String?
-  valorCents               Int       @default(5000)
-  statusPagamento          String    @default("pendente")
-  mercadopagoPaymentId     String?
-  mercadopagoRaw           Json?
-  criadoEm                 DateTime  @default(now())
-  dataPagamento            DateTime?
+  id                      String    @id @default(cuid())
+  nomeCompleto            String
+  dataNascimento          DateTime
+  alturaCm                Int
+  pesoKg                  Float
+  cidade                  String
+  email                   String
+  telefone                String
+  conheceFutebolAmericano Boolean
+  praticaEsporte          Boolean
+  qualEsporte             String?
+  tempoPratica            String?
+  indicadoPorAtleta       Boolean
+  nomeIndicacao           String?
+  valorCents              Int       @default(5000)
+  statusPagamento         String    @default("pendente")
+  mercadopagoPaymentId    String?
+  mercadopagoRaw          Json?
+  criadoEm                DateTime  @default(now())
+  dataPagamento           DateTime?
+  // Exclusão reversível: preenchida, some da lista do admin; o Desfazer limpa.
+  excluidoEm              DateTime?
 
   @@index([statusPagamento])
   @@index([mercadopagoPaymentId])
+}
+
+// Registro de ações do admin (quem excluiu, quem reabriu, etc.).
+model AdminLog {
+  id           String   @id @default(cuid())
+  criadoEm     DateTime @default(now())
+  usuarioId    String?
+  usuarioNome  String
+  usuarioEmail String
+  acao         String
+  descricao    String
+
+  @@index([criadoEm])
 }

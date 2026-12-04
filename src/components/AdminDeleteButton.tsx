@@ -35,7 +35,7 @@ export function AdminDeleteButton({
       type="button"
       onClick={handleClick}
       disabled={excluindo}
-      className="text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+      className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-red-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50"
     >
       {excluindo ? "Excluindo..." : "Excluir"}
     </button>

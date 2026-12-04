@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { registrarAcao } from "@/lib/adminLog";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,9 @@ export async function PUT(
 
   const jogo = await prisma.jogo.update({
     where: { id },
-    data: { ...parsed.data, dataHora: new Date(parsed.data.dataHora) },
+    // Ver comentário equivalente em /api/admin/jogos (POST): o horário digitado
+    // é sempre de Brasília (UTC-3), não do fuso do servidor.
+    data: { ...parsed.data, dataHora: new Date(`${parsed.data.dataHora}-03:00`) },
   });
   return NextResponse.json(jogo);
 }
@@ -53,6 +56,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  await prisma.jogo.delete({ where: { id } });
+  const removido = await prisma.jogo.delete({ where: { id } });
+  await registrarAcao("jogo.excluir", `Excluiu o jogo contra "${removido.adversario}"`);
   return NextResponse.json({ ok: true });
 }

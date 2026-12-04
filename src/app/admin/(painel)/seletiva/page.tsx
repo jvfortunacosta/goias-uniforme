@@ -1,132 +1,116 @@
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { formatCents, formatDataHora } from "@/lib/format";
+import { formatCents } from "@/lib/format";
+import { JanelaAberturaControle } from "@/components/JanelaAberturaControle";
+import { SeletivaAdminLista } from "@/components/SeletivaAdminLista";
+import { getConfiguracaoLoja } from "@/lib/loja";
+import { agruparPorAtleta, contarPorStatus } from "@/lib/seletivaAtletas";
+import { EDICAO_ATUAL, EDICOES_SELETIVA, edicaoPorId, filtroDaEdicao } from "@/lib/seletivaEvento";
 
 export const dynamic = "force-dynamic";
-
-const STATUS_LABELS: Record<string, string> = {
-  pendente: "Aguardando pagamento",
-  pago: "Pago",
-  recusado: "Recusado",
-};
 
 export default async function AdminSeletivaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; ordem?: string; edicao?: string }>;
 }) {
-  const { status } = await searchParams;
-  const filtroStatus = status && status !== "todos" ? status : undefined;
+  const { status, q, ordem, edicao: edicaoParam } = await searchParams;
+  // Cada seletiva tem a sua lista; as anteriores continuam consultáveis.
+  const edicao = edicaoPorId(edicaoParam);
 
-  const [inscricoes, totalPago, totalPendente] = await Promise.all([
-    prisma.inscricaoSeletiva.findMany({
-      where: filtroStatus ? { statusPagamento: filtroStatus } : undefined,
-      orderBy: { criadoEm: "desc" },
-    }),
-    prisma.inscricaoSeletiva.count({ where: { statusPagamento: "pago" } }),
-    prisma.inscricaoSeletiva.count({ where: { statusPagamento: "pendente" } }),
+  const [todasInscricoes, config] = await Promise.all([
+    prisma.inscricaoSeletiva.findMany({ where: filtroDaEdicao(edicao), orderBy: { criadoEm: "desc" } }),
+    getConfiguracaoLoja(),
   ]);
 
-  const filtros = [
-    { valor: "todos", label: "Todos" },
-    { valor: "pago", label: `Pagos (${totalPago})` },
-    { valor: "pendente", label: `Aguardando pagamento (${totalPendente})` },
-    { valor: "recusado", label: "Recusados" },
+  const ativas = todasInscricoes.filter((i) => !i.excluidoEm);
+  const atletas = agruparPorAtleta(ativas);
+  const excluidos = agruparPorAtleta(todasInscricoes.filter((i) => i.excluidoEm));
+  const contagem = contarPorStatus(atletas);
+  const menores = atletas.filter((a) => a.idade < 18);
+  const pagamentos = ativas.filter((i) => i.statusPagamento === "pago");
+  const indicadores = [
+    { rotulo: "Atletas confirmados", valor: String(contagem.pago), detalhe: "pagamento aprovado" },
+    { rotulo: "Pendentes reais", valor: String(contagem.pendente), detalhe: "sem nenhum pagamento" },
+    {
+      rotulo: "Menores de idade",
+      valor: String(menores.length),
+      detalhe: `${menores.filter((a) => a.idade < 16).length} com menos de 16 anos`,
+    },
+    {
+      rotulo: "Total arrecadado",
+      valor: formatCents(pagamentos.reduce((total, i) => total + i.valorCents, 0)),
+      detalhe: `${pagamentos.length} pagamentos`,
+    },
   ];
 
   return (
     <div>
-      <h1 className="mb-6 font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-        Inscrições - Seletiva
-      </h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="break-words font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
+            Inscrições - Seletiva
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {edicao.data} · {edicao.local}
+          </p>
+        </div>
+        <a
+          href={`/api/admin/seletiva/export?edicao=${edicao.id}`}
+          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 px-4 text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+        >
+          Exportar CSV
+        </a>
+      </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {filtros.map((f) => (
-          <Link
-            key={f.valor}
-            href={`/admin/seletiva?status=${f.valor}`}
-            className={`rounded-full border px-3 py-1.5 text-sm ${
-              (status ?? "todos") === f.valor
-                ? "border-forest-700 bg-forest-700 text-white"
-                : "border-slate-300 text-slate-600 hover:border-forest-400"
-            }`}
-          >
-            {f.label}
-          </Link>
+      {EDICOES_SELETIVA.length > 1 && (
+        <nav aria-label="Edição da seletiva" className="mb-6 flex flex-wrap gap-2">
+          {[...EDICOES_SELETIVA].reverse().map((e) => {
+            const atual = e.id === edicao.id;
+            return (
+              <a
+                key={e.id}
+                href={e.id === EDICAO_ATUAL.id ? "/admin/seletiva" : `/admin/seletiva?edicao=${e.id}`}
+                aria-current={atual ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
+                  atual
+                    ? "border-forest-700 bg-forest-700 text-white"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {e.rotulo}
+                {e.id === EDICAO_ATUAL.id ? " (atual)" : ""}
+              </a>
+            );
+          })}
+        </nav>
+      )}
+
+      <JanelaAberturaControle
+        tipo="seletiva"
+        aberta={config.seletivaAberta}
+        dataLimite={config.seletivaDataLimite?.toISOString() ?? null}
+        mensagem={config.seletivaMensagemEncerramento}
+      />
+
+      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {indicadores.map((ind) => (
+          <div key={ind.rotulo} className="rounded-lg border border-slate-200 bg-white p-4">
+            <dt className="text-xs font-medium text-slate-500">{ind.rotulo}</dt>
+            <dd className="mt-1 font-display text-2xl tabular-nums text-forest-700 sm:text-3xl">
+              {ind.valor}
+            </dd>
+            <dd className="mt-0.5 text-xs text-slate-500">{ind.detalhe}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-left text-slate-500">
-              <th className="p-3">Nome</th>
-              <th className="p-3">Contato</th>
-              <th className="p-3">Nascimento</th>
-              <th className="p-3">Altura/Peso</th>
-              <th className="p-3">Cidade</th>
-              <th className="p-3">Já conhece?</th>
-              <th className="p-3">Pratica esporte</th>
-              <th className="p-3">Indicação</th>
-              <th className="p-3">Inscrito em</th>
-              <th className="p-3">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {inscricoes.map((i) => (
-              <tr key={i.id} className="border-b border-slate-100 align-top">
-                <td className="p-3 font-medium">{i.nomeCompleto}</td>
-                <td className="p-3 text-slate-500">
-                  {i.email}
-                  <br />
-                  {i.telefone}
-                </td>
-                <td className="p-3 text-slate-500">
-                  {i.dataNascimento.toLocaleDateString("pt-BR", { timeZone: "UTC" })}
-                </td>
-                <td className="p-3 text-slate-500">
-                  {i.alturaCm}cm / {i.pesoKg}kg
-                </td>
-                <td className="p-3 text-slate-500">{i.cidade}</td>
-                <td className="p-3 text-slate-500">
-                  {i.conheceFutebolAmericano ? "Sim" : "Não"}
-                </td>
-                <td className="p-3 text-slate-500">
-                  {i.praticaEsporte ? (
-                    <>
-                      {i.qualEsporte || "Sim"}
-                      {i.tempoPratica ? ` · ${i.tempoPratica}` : ""}
-                    </>
-                  ) : (
-                    "Não"
-                  )}
-                </td>
-                <td className="p-3 text-slate-500">
-                  {i.indicadoPorAtleta ? i.nomeIndicacao || "Sim" : "Não"}
-                </td>
-                <td className="p-3 text-slate-500">{formatDataHora(i.criadoEm)}</td>
-                <td className="p-3">
-                  <span
-                    className={`rounded-full px-2 py-1 text-xs ${
-                      i.statusPagamento === "pago"
-                        ? "bg-pitch-50 text-forest-700"
-                        : i.statusPagamento === "recusado"
-                          ? "bg-red-50 text-red-600"
-                          : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {STATUS_LABELS[i.statusPagamento] ?? i.statusPagamento}
-                  </span>
-                  <p className="mt-1 text-xs text-slate-400">{formatCents(i.valorCents)}</p>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {inscricoes.length === 0 && (
-          <p className="p-6 text-center text-slate-500">Nenhuma inscrição encontrada.</p>
-        )}
-      </div>
+      <SeletivaAdminLista
+        atletas={atletas}
+        excluidos={excluidos}
+        statusInicial={status ?? "todos"}
+        buscaInicial={q ?? ""}
+        ordemInicial={ordem ?? "recentes"}
+      />
     </div>
   );
 }

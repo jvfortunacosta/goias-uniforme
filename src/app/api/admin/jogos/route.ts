@@ -31,7 +31,10 @@ export async function POST(req: NextRequest) {
   }
 
   const jogo = await prisma.jogo.create({
-    data: { ...parsed.data, dataHora: new Date(parsed.data.dataHora) },
+    // O input datetime-local manda "YYYY-MM-DDTHH:mm" sem fuso, e o servidor
+    // roda em UTC. Interpretar isso como horário de Brasília (fixo em
+    // UTC-3, sem horário de verão desde 2019) evita salvar 3h adiantado.
+    data: { ...parsed.data, dataHora: new Date(`${parsed.data.dataHora}-03:00`) },
   });
   return NextResponse.json(jogo);
 }

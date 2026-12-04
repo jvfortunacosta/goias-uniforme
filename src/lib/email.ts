@@ -1,4 +1,5 @@
 import type { Pedido, ItemPedido, InscricaoSeletiva } from "@prisma/client";
+import { edicaoDaInscricao } from "./seletivaEvento";
 import { getResend, EMAIL_FROM } from "./resend";
 import { formatCents, itemDescricao, escapeHtml } from "./format";
 
@@ -58,6 +59,7 @@ export async function sendPaymentConfirmedEmail(pedido: PedidoComItens) {
 }
 
 export async function sendSeletivaConfirmadaEmail(inscricao: InscricaoSeletiva) {
+  const edicao = edicaoDaInscricao(inscricao);
   const resend = getResend();
   if (!resend) {
     console.warn("RESEND_API_KEY não configurada: e-mail de inscrição não enviado.");
@@ -67,13 +69,15 @@ export async function sendSeletivaConfirmadaEmail(inscricao: InscricaoSeletiva) 
   await resend.emails.send({
     from: EMAIL_FROM,
     to: inscricao.email,
-    subject: "Inscrição confirmada - Seletiva Goiás F.A. 2026",
+    subject: `Inscrição confirmada - ${edicao.titulo}`,
     html: `
       <h1>Inscrição confirmada!</h1>
       <p>Olá ${escapeHtml(inscricao.nomeCompleto)}, sua inscrição e pagamento de ${formatCents(inscricao.valorCents)} foram confirmados.</p>
-      <p><strong>Seletiva Goiás F.A. 2026</strong></p>
-      <p>Dia 21/10/2026, às 20:30 — Clube Oásis (C-197 - St. Bueno)</p>
-      <p>Leve chuteira society ou tênis (proibido chuteira de cravo e roupas vermelhas).</p>
+      <p><strong>${edicao.titulo}</strong></p>
+      <p>Quando: ${edicao.data}<br>Local: ${edicao.local}${
+        edicao.mapaUrl ? ` (<a href="${edicao.mapaUrl}">ver no mapa</a>)` : ""
+      }</p>
+      <p>${edicao.aviso}</p>
       <p>Nos vemos lá!</p>
     `,
   });

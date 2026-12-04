@@ -75,13 +75,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true });
   }
 
-  if (pedido.statusPedido === "pago" && payment.status !== "approved") {
-    // Um pedido já pago (por outra tentativa de pagamento, ex: cartão recusado
-    // seguido de Pix aprovado) nunca deve regredir por causa de um webhook
-    // atrasado/fora de ordem de uma tentativa anterior.
-    return NextResponse.json({ received: true });
-  }
-
   const isPix = payment.payment_method_id === "pix";
 
   let statusPedido = pedido.statusPedido;
@@ -93,21 +86,42 @@ export async function POST(req: NextRequest) {
 
   const jaEstavaPago = pedido.statusPedido === "pago";
 
-  const pedidoAtualizado = await prisma.pedido.update({
-    where: { id: pedido.id },
+  // Update condicionado no banco (não em memória): quando o pedido tem várias
+  // tentativas de pagamento concorrentes (ex: cartão recusado + Pix aprovado
+  // quase ao mesmo tempo), dois webhooks podem chegar e ser processados em
+  // paralelo. Checar "pedido.statusPedido === 'pago'" com o valor já lido em
+  // memória não impede a corrida, porque os dois requests podem ler o mesmo
+  // estado "não pago" antes de qualquer um escrever. Colocar a condição no
+  // WHERE do update faz o Postgres decidir atomicamente na hora de gravar,
+  // usando o estado real e mais atual da linha, não o que foi lido antes.
+  const resultado = await prisma.pedido.updateMany({
+    where: {
+      id: pedido.id,
+      ...(statusPedido === "pago" ? {} : { statusPedido: { not: "pago" } }),
+    },
     data: {
       mercadopagoPaymentId: String(payment.id),
       metodoPagamento: isPix ? "pix" : "credit_card",
       parcelas: payment.installments ?? pedido.parcelas,
       statusPedido,
       mercadopagoRaw: payment as unknown as Prisma.InputJsonValue,
-      dataPagamento:
-        statusPedido === "pago" ? pedido.dataPagamento ?? new Date() : pedido.dataPagamento,
+      ...(statusPedido === "pago" && !pedido.dataPagamento
+        ? { dataPagamento: new Date() }
+        : {}),
     },
-    include: { itens: true },
   });
 
-  if (statusPedido === "pago" && !jaEstavaPago) {
+  if (resultado.count === 0 || statusPedido !== "pago") {
+    return NextResponse.json({ received: true });
+  }
+
+  const pedidoAtualizado = await prisma.pedido.findUnique({
+    where: { id: pedido.id },
+    include: { itens: true },
+  });
+  if (!pedidoAtualizado) return NextResponse.json({ received: true });
+
+  if (!jaEstavaPago) {
     sendPaymentConfirmedEmail(pedidoAtualizado).catch((e) =>
       console.error("Erro ao enviar e-mail de pagamento:", e)
     );
@@ -158,10 +172,6 @@ async function processarPagamentoSeletiva(
 
   if (!inscricao) return;
 
-  if (inscricao.statusPagamento === "pago" && payment.status !== "approved") {
-    return;
-  }
-
   let statusPagamento = inscricao.statusPagamento;
   if (payment.status === "approved") statusPagamento = "pago";
   else if (payment.status === "rejected") statusPagamento = "recusado";
@@ -171,22 +181,36 @@ async function processarPagamentoSeletiva(
 
   const jaEstavaPago = inscricao.statusPagamento === "pago";
 
-  const inscricaoAtualizada = await prisma.inscricaoSeletiva.update({
-    where: { id: inscricao.id },
+  // Mesmo motivo do updateMany condicionado em processarPagamentoSeletiva do
+  // Pedido: evita que um webhook atrasado/concorrente de uma tentativa de
+  // pagamento diferente derrube uma inscrição que já foi paga.
+  const resultado = await prisma.inscricaoSeletiva.updateMany({
+    where: {
+      id: inscricao.id,
+      ...(statusPagamento === "pago" ? {} : { statusPagamento: { not: "pago" } }),
+    },
     data: {
       mercadopagoPaymentId: String(payment.id),
       statusPagamento,
       mercadopagoRaw: payment as unknown as Prisma.InputJsonValue,
-      dataPagamento:
-        statusPagamento === "pago" ? inscricao.dataPagamento ?? new Date() : inscricao.dataPagamento,
+      ...(statusPagamento === "pago" && !inscricao.dataPagamento
+        ? { dataPagamento: new Date() }
+        : {}),
+      // Inscrição paga nunca fica escondida, mesmo se alguém tinha excluído.
+      ...(statusPagamento === "pago" ? { excluidoEm: null } : {}),
     },
   });
 
-  if (statusPagamento === "pago" && !jaEstavaPago) {
-    sendSeletivaConfirmadaEmail(inscricaoAtualizada).catch((e) =>
-      console.error("Erro ao enviar e-mail de confirmação da seletiva:", e)
-    );
-  }
+  if (resultado.count === 0 || statusPagamento !== "pago" || jaEstavaPago) return;
+
+  const inscricaoAtualizada = await prisma.inscricaoSeletiva.findUnique({
+    where: { id: inscricao.id },
+  });
+  if (!inscricaoAtualizada) return;
+
+  sendSeletivaConfirmadaEmail(inscricaoAtualizada).catch((e) =>
+    console.error("Erro ao enviar e-mail de confirmação da seletiva:", e)
+  );
 }
 
 export async function GET() {

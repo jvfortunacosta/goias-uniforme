@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { signAdminToken, ADMIN_COOKIE } from "@/lib/auth";
 import { limitarPorIp } from "@/lib/rateLimit";
+import { primeiraSecaoPermitida } from "@/lib/adminAcesso";
+import { HASH_SEM_USUARIO, MENSAGEM_LOGIN_FALHOU } from "@/lib/loginSeguro";
 
 const bodySchema = z.object({
   email: z.string().email(),
@@ -30,14 +32,13 @@ export async function POST(req: NextRequest) {
   const { email, senha } = parsed.data;
   const usuario = await prisma.adminUser.findUnique({ where: { email } });
 
-  if (usuario?.bloqueadoAte && usuario.bloqueadoAte > new Date()) {
-    return NextResponse.json(
-      { error: "Conta bloqueada temporariamente por excesso de tentativas. Tente novamente mais tarde." },
-      { status: 429 }
-    );
-  }
+  // Compara sempre (com o hash de mentira se o e-mail não existe), antes de
+  // olhar o bloqueio, pra o tempo de resposta não denunciar nada.
+  const senhaValida = await bcrypt.compare(senha, usuario?.senhaHash ?? HASH_SEM_USUARIO);
 
-  const senhaValida = usuario && (await bcrypt.compare(senha, usuario.senhaHash));
+  if (usuario?.bloqueadoAte && usuario.bloqueadoAte > new Date()) {
+    return NextResponse.json({ error: MENSAGEM_LOGIN_FALHOU }, { status: 401 });
+  }
 
   if (!usuario || !senhaValida) {
     if (usuario) {
@@ -53,22 +54,27 @@ export async function POST(req: NextRequest) {
         },
       });
     }
-    return NextResponse.json(
-      { error: "E-mail ou senha incorretos." },
-      { status: 401 }
-    );
+    return NextResponse.json({ error: MENSAGEM_LOGIN_FALHOU }, { status: 401 });
   }
 
-  if (usuario.tentativasFalhas > 0 || usuario.bloqueadoAte) {
-    await prisma.adminUser.update({
-      where: { id: usuario.id },
-      data: { tentativasFalhas: 0, bloqueadoAte: null },
-    });
-  }
+  // Login certo: zera as tentativas e guarda o último acesso.
+  await prisma.adminUser.update({
+    where: { id: usuario.id },
+    data: { tentativasFalhas: 0, bloqueadoAte: null, ultimoAcessoEm: new Date() },
+  });
 
-  const token = await signAdminToken({ sub: usuario.id, email: usuario.email });
+  const token = await signAdminToken({
+    sub: usuario.id,
+    email: usuario.email,
+    nome: usuario.nome,
+    isMaster: usuario.isMaster,
+    permissoes: usuario.permissoes,
+  });
 
-  const res = NextResponse.json({ ok: true });
+  const res = NextResponse.json({
+    ok: true,
+    redirectPara: primeiraSecaoPermitida(usuario.isMaster, usuario.permissoes),
+  });
   res.cookies.set(ADMIN_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

@@ -22,6 +22,8 @@ const bodySchema = z.object({
   nome: z.string().min(1),
   descricao: z.string().min(1),
   precoCents: z.number().int().min(0),
+  precoOriginalCents: z.number().int().min(1).nullable().optional(),
+  seloPromocao: z.string().trim().max(30).nullable().optional(),
   imagemUrl: z.string().min(1),
   categoria: z.string().min(1),
   tamanhos: z.array(z.string()),
@@ -32,7 +34,11 @@ const bodySchema = z.object({
   alturaCm: z.number().int().min(1),
   larguraCm: z.number().int().min(1),
   comprimentoCm: z.number().int().min(1),
-});
+})
+  .refine((d) => d.precoOriginalCents == null || d.precoOriginalCents > d.precoCents, {
+    message: "O preço original precisa ser maior que o preço de venda.",
+    path: ["precoOriginalCents"],
+  });
 
 export async function PUT(
   req: NextRequest,

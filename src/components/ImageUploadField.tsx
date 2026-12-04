@@ -87,7 +87,7 @@ export function ImageUploadField({
             </div>
           </>
         ) : (
-          <div className="flex flex-col items-center gap-1.5 px-4 text-center text-slate-400 transition-colors group-hover:text-forest-500">
+          <div className="flex flex-col items-center gap-1.5 px-4 text-center text-slate-600 transition-colors group-hover:text-forest-700">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path
                 d="M4 16.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10.5M4 16.5 8.5 12a2 2 0 0 1 2.8 0L15 15.5M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5M15 15.5 16.5 14a2 2 0 0 1 2.8 0L20 15"
@@ -97,7 +97,7 @@ export function ImageUploadField({
               <circle cx="9" cy="9" r="1.5" />
             </svg>
             <p className="text-xs font-medium">Clique ou arraste uma imagem</p>
-            <p className="text-[11px]">JPG, PNG ou WebP até 8MB</p>
+            <p className="text-xs">JPG, PNG ou WebP até 8MB</p>
           </div>
         )}
 
@@ -124,14 +124,14 @@ export function ImageUploadField({
       <button
         type="button"
         onClick={() => setMostrarUrl((v) => !v)}
-        className="mt-2 text-xs text-slate-400 underline transition-colors hover:text-slate-600"
+        className="mt-2 inline-flex min-h-11 items-center text-xs text-slate-600 underline transition-colors hover:text-ink"
       >
         {mostrarUrl ? "Ocultar link manual" : "Ou colar o link da imagem"}
       </button>
       {mostrarUrl && (
         <input
           type="text"
-          className="mt-2 w-full max-w-xs rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-500 focus:border-forest-500 focus:outline-none"
+          className="mt-2 min-h-11 w-full max-w-xs rounded-md border border-slate-400 px-3 py-2 text-xs text-slate-700 focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           placeholder="https://..."

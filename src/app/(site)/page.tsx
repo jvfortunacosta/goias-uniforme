@@ -1,17 +1,20 @@
 import Link from "next/link";
-import Image from "next/image";
 import { prisma } from "@/lib/prisma";
 import { YoutubeEmbed } from "@/components/YoutubeEmbed";
+import { HeroProdutos } from "@/components/HeroProdutos";
 import { formatDataHora } from "@/lib/format";
+import { seletivaEstaAberta } from "@/lib/loja";
+import { EDICAO_ATUAL as seletiva } from "@/lib/seletivaEvento";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const agora = new Date();
 
-  const [noticias, videos, proximosJogos] = await Promise.all([
+  const [noticias, videos, proximosJogos, seletivaAberta] = await Promise.all([
     prisma.noticia.findMany({
-      where: { ativo: true },
+      // Data futura = agendada: só aparece quando a data chegar.
+      where: { ativo: true, publicadoEm: { lte: agora } },
       orderBy: { publicadoEm: "desc" },
       take: 3,
     }),
@@ -25,21 +28,27 @@ export default async function HomePage() {
       orderBy: { dataHora: "asc" },
       take: 3,
     }),
+    seletivaEstaAberta(),
   ]);
 
   return (
     <div>
-      <section className="relative overflow-hidden bg-forest-800">
-        <div className="absolute inset-0 bg-hash-lines opacity-60" />
-        <Image
-          src="/marca/logo-verde.png"
-          alt=""
-          width={640}
-          height={708}
-          className="pointer-events-none absolute -right-24 -top-16 h-[420px] w-auto opacity-[0.08] sm:h-[520px]"
+      <section className="relative min-h-[80vh] overflow-hidden bg-forest-800 sm:min-h-[88vh]">
+        <video
+          className="absolute inset-0 h-full w-full object-cover object-[center_25%]"
+          src="/video/hero-goias.mp4"
+          poster="/video/hero-goias-poster.jpg"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
         />
-        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:py-24">
-          <h1 className="max-w-2xl font-display text-5xl uppercase leading-[0.95] text-chalk sm:text-7xl">
+        <div className="absolute inset-0 bg-gradient-to-r from-forest-900/90 via-forest-900/70 to-forest-900/40" />
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-forest-900/80 to-transparent sm:h-32" />
+        <div className="absolute inset-0 bg-hash-lines opacity-30" />
+        <div className="relative mx-auto max-w-6xl px-4 pb-20 pt-10 sm:pt-14">
+          <h1 className="max-w-3xl font-display text-6xl uppercase leading-[0.95] text-chalk sm:text-8xl">
             Goiás Futebol Americano
           </h1>
           <p className="mt-4 max-w-lg text-lg text-chalk/70">
@@ -56,32 +65,36 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="border-b border-slate-200 bg-forest-700">
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
-          <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-            <div>
-              <p className="font-heading text-xs font-bold uppercase tracking-[0.3em] text-pitch">
-                Inscrições abertas
-              </p>
-              <h2 className="mt-2 font-display text-3xl uppercase text-chalk sm:text-4xl">
-                Seletiva Goiás FA 2026
-              </h2>
-              <p className="mt-3 max-w-xl text-sm text-chalk/70">
-                Futebol Americano a partir de 16 anos e Flag Football a partir de 13
-                anos. Sem experiência prévia necessária.
-              </p>
+      {seletivaAberta && (
+        <section className="border-b border-slate-200 bg-forest-700">
+          <div className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
+            <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-heading text-xs font-bold uppercase tracking-[0.3em] text-pitch">
+                  Inscrições abertas
+                </p>
+                <h2 className="mt-2 font-display text-3xl uppercase text-chalk sm:text-4xl">
+                  {seletiva.titulo}
+                </h2>
+                <p className="mt-2 font-medium text-chalk">
+                  {seletiva.data} · {seletiva.local}
+                </p>
+                <p className="mt-3 max-w-xl text-sm text-chalk/70">{seletiva.publico}</p>
+              </div>
+              <Link
+                href="/seletiva"
+                className="shrink-0 rounded-md bg-pitch px-6 py-3 font-heading text-sm font-bold uppercase tracking-wide text-forest-900 transition hover:bg-pitch-400"
+              >
+                Inscreva-se Agora
+              </Link>
             </div>
-            <Link
-              href="/seletiva"
-              className="shrink-0 rounded-md bg-pitch px-6 py-3 font-heading text-sm font-bold uppercase tracking-wide text-forest-900 transition hover:bg-pitch-400"
-            >
-              Inscreva-se Agora
-            </Link>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      <section className="mx-auto max-w-6xl px-4 py-14">
+      <HeroProdutos />
+
+      <section id="noticias" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
         <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-forest-700">
           Notícias em destaque
         </h2>
@@ -92,7 +105,7 @@ export default async function HomePage() {
             {noticias.map((noticia) => (
               <article
                 key={noticia.id}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-md"
               >
                 {noticia.imagemUrl && (
                   <div className="h-64 w-full overflow-hidden bg-slate-100">
@@ -105,13 +118,21 @@ export default async function HomePage() {
                   </div>
                 )}
                 <div className="p-4">
-                  <p className="text-xs text-slate-400">
-                    {formatDataHora(noticia.publicadoEm)}
+                  <p className="text-xs text-slate-600">
+                    {noticia.publicadoEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
                   </p>
                   <h3 className="mt-1 font-heading font-bold uppercase tracking-wide text-forest-800">
-                    {noticia.titulo}
+                    <Link
+                      href={`/noticias/${noticia.id}`}
+                      className="after:absolute after:inset-0 group-hover:text-forest-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-forest-500"
+                    >
+                      {noticia.titulo}
+                    </Link>
                   </h3>
                   <p className="mt-2 text-sm text-slate-600">{noticia.resumo}</p>
+                  <p aria-hidden="true" className="mt-3 text-sm font-medium text-forest-700">
+                    Ler notícia →
+                  </p>
                 </div>
               </article>
             ))}

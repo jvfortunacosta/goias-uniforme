@@ -13,6 +13,17 @@ export const TAMANHOS_FEMININO = ["PPF", "PF", "MF", "GF", "GGF", "XGF"] as cons
 
 export const ORDEM_TAMANHOS = [...TAMANHOS_MASCULINO, ...TAMANHOS_FEMININO] as const;
 
+export const SECOES_ADMIN = [
+  { chave: "pedidos", label: "Pedidos" },
+  { chave: "produtos", label: "Produtos" },
+  { chave: "producao", label: "Resumo de produção" },
+  { chave: "config", label: "Configuração da loja" },
+  { chave: "seletiva", label: "Seletiva" },
+  { chave: "noticias", label: "Notícias" },
+  { chave: "videos", label: "Vídeos" },
+  { chave: "agenda", label: "Agenda" },
+] as const;
+
 export const STATUS_LABELS: Record<string, string> = {
   aguardando_pagamento: "Aguardando pagamento",
   aguardando_pix: "Aguardando pagamento (Pix)",
@@ -20,3 +31,24 @@ export const STATUS_LABELS: Record<string, string> = {
   pago: "Pago",
   recusado: "Recusado",
 };
+
+export const CATEGORIAS_PRODUTO = [
+  { valor: "jersey", label: "Jersey" },
+  { valor: "regata", label: "Regata" },
+  { valor: "camiseta", label: "Camiseta" },
+  { valor: "agasalho", label: "Agasalho" },
+  { valor: "bone", label: "Boné" },
+  { valor: "acessorio", label: "Acessório" },
+  { valor: "outro", label: "Outro" },
+] as const;
+
+export function rotuloCategoria(valor: string) {
+  return CATEGORIAS_PRODUTO.find((c) => c.valor === valor)?.label ?? valor;
+}
+
+// Seções do admin agrupadas como no menu (usado nas permissões de usuário).
+export const GRUPOS_SECOES_ADMIN = [
+  { titulo: "Loja", chaves: ["pedidos", "produtos", "producao", "config"] },
+  { titulo: "Seletiva", chaves: ["seletiva"] },
+  { titulo: "Conteúdo", chaves: ["noticias", "videos", "agenda"] },
+] as const;
