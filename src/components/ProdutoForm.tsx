@@ -6,7 +6,13 @@ import type { Produto } from "@prisma/client";
 import { useCart } from "./CartContext";
 import { TAMANHOS_MASCULINO, TAMANHOS_FEMININO } from "@/lib/constants";
 
-export function ProdutoForm({ produto }: { produto: Produto }) {
+export function ProdutoForm({
+  produto,
+  corInicial,
+}: {
+  produto: Produto;
+  corInicial?: string;
+}) {
   const { adicionar } = useCart();
 
   const tamanhosMasculinos = TAMANHOS_MASCULINO.filter((t) =>
@@ -19,7 +25,9 @@ export function ProdutoForm({ produto }: { produto: Produto }) {
   const precisaCor = produto.cores.length > 1;
 
   const [tamanho, setTamanho] = useState("");
-  const [cor, setCor] = useState("");
+  const [cor, setCor] = useState(
+    () => produto.cores.find((c) => c.toLowerCase() === corInicial?.toLowerCase()) ?? ""
+  );
   const [nome, setNome] = useState("");
   const [numero, setNumero] = useState("");
   const [erro, setErro] = useState<string | null>(null);

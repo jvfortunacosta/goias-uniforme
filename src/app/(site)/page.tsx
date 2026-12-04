@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { YoutubeEmbed } from "@/components/YoutubeEmbed";
+import { HeroProdutos } from "@/components/HeroProdutos";
 import { formatDataHora } from "@/lib/format";
 import { seletivaEstaAberta } from "@/lib/loja";
 import { EDICAO_ATUAL as seletiva } from "@/lib/seletivaEvento";
@@ -90,6 +91,8 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      <HeroProdutos />
 
       <section id="noticias" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
         <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-forest-700">

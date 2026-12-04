@@ -9,10 +9,14 @@ export const dynamic = "force-dynamic";
 
 export default async function ProdutoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ cor?: string | string[] }>;
 }) {
   const { id } = await params;
+  // ?cor=Verde (vindo do hero da home) já deixa a cor marcada.
+  const { cor } = await searchParams;
   const produtoId = Number(id);
   if (!Number.isInteger(produtoId)) notFound();
 
@@ -56,7 +60,7 @@ export default async function ProdutoPage({
               {config.mensagemEncerramento}
             </div>
           ) : (
-            <ProdutoForm produto={produto} />
+            <ProdutoForm produto={produto} corInicial={typeof cor === "string" ? cor : undefined} />
           )}
         </div>
       </div>

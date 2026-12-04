@@ -5,6 +5,8 @@ import { getConfiguracaoLoja, vendasEstaoAbertas } from "@/lib/loja";
 import { promocaoDoProduto } from "@/lib/promocao";
 import { Scoreboard } from "@/components/Scoreboard";
 import { PrecoProduto, SeloPromocao } from "@/components/PrecoProduto";
+import { AraraProdutos, type ItemArara } from "@/components/AraraProdutos";
+import { SLIDES_HERO } from "@/lib/heroProdutos";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,28 @@ export default async function CatalogoPage() {
   ]);
 
   const aberto = vendasEstaoAbertas(config);
+
+  // Camisas da arara: uma por cor, com nome e preço vindos do banco.
+  // Produto inativo (ou apagado) some da arara.
+  const porId = new Map(produtos.map((p) => [p.id, p]));
+  const itensArara: ItemArara[] = SLIDES_HERO.flatMap((slide) => {
+    const produto = porId.get(slide.produtoId);
+    if (!produto) return [];
+    return [
+      {
+        id: slide.id,
+        imagem: slide.imagem,
+        nome: produto.nome,
+        cor: slide.cor.nome,
+        href: slide.href,
+        precoCents: produto.precoCents,
+        promocao: promocaoDoProduto(produto),
+      },
+    ];
+  });
+  // Produtos que não estão na arara continuam aparecendo na grade abaixo.
+  const naArara = new Set(SLIDES_HERO.map((slide) => slide.produtoId));
+  const outrosProdutos = produtos.filter((p) => !itensArara.length || !naArara.has(p.id));
 
   return (
     <div>
@@ -67,46 +91,50 @@ export default async function CatalogoPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-4 py-10">
-        <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-forest-700">
-          Catálogo
-        </h2>
+      {itensArara.length > 0 && <AraraProdutos itens={itensArara} />}
 
-        <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2">
-          {produtos.map((produto) => {
-            const promocao = promocaoDoProduto(produto);
-            return (
-              <Link
-                key={produto.id}
-                href={`/produtos/${produto.id}`}
-                className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-forest-500 hover:shadow-lg"
-              >
-                {promocao && (
-                  <SeloPromocao promocao={promocao} className="absolute left-3 top-3 z-10" />
-                )}
-                <div className="mx-auto flex w-fit justify-center overflow-hidden bg-slate-100">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={produto.imagemUrl}
-                    alt={produto.nome}
-                    className="max-h-96 w-auto object-contain transition group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3 p-4">
-                  <h3 className="font-heading font-bold uppercase tracking-wide">
-                    {produto.nome}
-                  </h3>
-                  <PrecoProduto precoCents={produto.precoCents} promocao={promocao} />
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+      {outrosProdutos.length > 0 && (
+        <section className="mx-auto max-w-5xl px-4 py-10">
+          <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-forest-700">
+            {itensArara.length > 0 ? "Mais produtos" : "Catálogo"}
+          </h2>
 
-        {produtos.length === 0 && (
-          <p className="mt-6 text-slate-500">Nenhum produto disponível no momento.</p>
-        )}
-      </section>
+          <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            {outrosProdutos.map((produto) => {
+              const promocao = promocaoDoProduto(produto);
+              return (
+                <Link
+                  key={produto.id}
+                  href={`/produtos/${produto.id}`}
+                  className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-forest-500 hover:shadow-lg"
+                >
+                  {promocao && (
+                    <SeloPromocao promocao={promocao} className="absolute left-3 top-3 z-10" />
+                  )}
+                  <div className="mx-auto flex w-fit justify-center overflow-hidden bg-slate-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={produto.imagemUrl}
+                      alt={produto.nome}
+                      className="max-h-96 w-auto object-contain transition group-hover:scale-[1.03]"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 p-4">
+                    <h3 className="font-heading font-bold uppercase tracking-wide">
+                      {produto.nome}
+                    </h3>
+                    <PrecoProduto precoCents={produto.precoCents} promocao={promocao} />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {produtos.length === 0 && (
+        <p className="mx-auto max-w-5xl px-4 py-10 text-slate-500">Nenhum produto disponível no momento.</p>
+      )}
     </div>
   );
 }

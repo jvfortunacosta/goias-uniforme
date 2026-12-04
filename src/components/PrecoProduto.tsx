@@ -23,20 +23,25 @@ export function PrecoProduto({
   precoCents,
   promocao,
   grande = false,
+  escuro = false,
+  className,
 }: {
   precoCents: number;
   promocao: Promocao | null;
   grande?: boolean;
+  /** Para fundo escuro (arara da loja). */
+  escuro?: boolean;
+  className?: string;
 }) {
   return (
-    <div className={grande ? "" : "shrink-0 text-right"}>
+    <div className={className ?? (grande ? "" : "shrink-0 text-right")}>
       {promocao && (
-        <p className={`text-slate-500 ${grande ? "text-base" : "text-sm"}`}>
+        <p className={`${escuro ? "text-white/70" : "text-slate-500"} ${grande ? "text-base" : "text-sm"}`}>
           De <s>{formatCents(promocao.originalCents)}</s>
           <span className="sr-only"> por</span>
         </p>
       )}
-      <p className={`font-display text-forest-700 ${grande ? "text-4xl" : "text-2xl"}`}>
+      <p className={`font-display ${escuro ? "text-pitch" : "text-forest-700"} ${grande ? "text-4xl" : "text-2xl"}`}>
         {formatCents(precoCents)}
       </p>
     </div>
