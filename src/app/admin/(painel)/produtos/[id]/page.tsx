@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ProdutoAdminForm } from "@/components/ProdutoAdminForm";
+import { CabecalhoPagina } from "@/components/AdminUi";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,7 @@ export default async function EditarProdutoPage({
 
   return (
     <div>
-      <h1 className="mb-6 font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-        Editar produto
-      </h1>
+      <CabecalhoPagina titulo="Editar produto" voltar={{ href: "/admin/produtos", rotulo: "Produtos" }} />
       <ProdutoAdminForm produtoInicial={produto} />
     </div>
   );

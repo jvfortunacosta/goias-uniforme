@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { botaoPrimario, botaoSecundario } from "@/components/AdminUi";
 import { useRouter } from "next/navigation";
 
 export type JogoFormData = {
@@ -185,13 +186,13 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
           type="submit"
           disabled={enviando}
           aria-busy={enviando}
-          className="min-h-11 rounded-md bg-forest-700 px-5 font-heading text-sm font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50"
+          className={botaoPrimario}
         >
           {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Adicionar jogo"}
         </button>
         <Link
           href="/admin/agenda"
-          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+          className={botaoSecundario}
         >
           Cancelar
         </Link>

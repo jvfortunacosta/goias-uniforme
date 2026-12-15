@@ -1,0 +1,56 @@
+import { cache } from "react";
+import { prisma } from "./prisma";
+import { hojeEmBrasilia, paraData, pendenciasDoCadastro } from "./mensalidades";
+import { dadosPagador } from "./cobranca";
+import { agruparPorAtleta } from "./seletivaAtletas";
+import { EDICAO_ATUAL, filtroDaEdicao } from "./seletivaEvento";
+
+export type Pendencias = {
+  mensalidades: { atletas: number; valorCents: number };
+  cadastros: number;
+  pedidos: { total: number; maisAntigo: Date | null };
+  seletiva: number;
+  rascunhos: { total: number; maisRecente: Date | null };
+};
+
+/**
+ * O que está esperando alguém da equipe. Alimenta os contadores do menu e a
+ * lista do Início; só consulta as áreas que a pessoa pode ver.
+ */
+export const carregarPendencias = cache(async (secoes: string): Promise<Pendencias> => {
+  const pode = new Set(secoes.split(","));
+  const hoje = hojeEmBrasilia();
+  const [vencidas, atletas, pedidos, inscricoes, rascunhos] = await Promise.all([
+    pode.has("mensalidades")
+      ? prisma.mensalidade.groupBy({
+          by: ["atletaId"],
+          where: { status: "aberta", vencimento: { lt: paraData(hoje) } },
+          _sum: { valorCents: true },
+        })
+      : [],
+    pode.has("mensalidades") ? prisma.atleta.findMany({ where: { ativo: true } }) : [],
+    pode.has("pedidos")
+      ? prisma.pedido.aggregate({
+          where: { arquivadoEm: null, statusPedido: "pago", statusOperacional: null },
+          _count: { _all: true },
+          _min: { dataPagamento: true },
+        })
+      : null,
+    pode.has("seletiva")
+      ? prisma.inscricaoSeletiva.findMany({ where: { excluidoEm: null, ...filtroDaEdicao(EDICAO_ATUAL) } })
+      : [],
+    pode.has("noticias")
+      ? prisma.noticia.aggregate({ where: { ativo: false }, _count: { _all: true }, _max: { criadoEm: true } })
+      : null,
+  ]);
+  return {
+    mensalidades: {
+      atletas: vencidas.length,
+      valorCents: vencidas.reduce((t, v) => t + (v._sum.valorCents ?? 0), 0),
+    },
+    cadastros: atletas.filter((a) => pendenciasDoCadastro(dadosPagador(a), hoje).length > 0).length,
+    pedidos: { total: pedidos?._count._all ?? 0, maisAntigo: pedidos?._min.dataPagamento ?? null },
+    seletiva: agruparPorAtleta(inscricoes).filter((a) => a.status === "pendente").length,
+    rascunhos: { total: rascunhos?._count._all ?? 0, maisRecente: rascunhos?._max.criadoEm ?? null },
+  };
+});

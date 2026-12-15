@@ -1,73 +1,34 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { CabecalhoPagina, cartao, EstadoVazio } from "@/components/AdminUi";
+import { Icone, type NomeIcone } from "@/components/Icone";
+import { secoesPermitidas } from "@/lib/adminAcesso";
 import { getAdminSession, temPermissao } from "@/lib/auth";
 import { formatCents } from "@/lib/format";
 import { getConfiguracaoLoja, seletivaAbertaAgora, vendasEstaoAbertas } from "@/lib/loja";
+import { competenciaDoDia, hojeEmBrasilia, maiuscula, nomeDoMes } from "@/lib/mensalidades";
+import { resumoDoMes } from "@/lib/mensalidadesPainel";
+import { carregarPendencias } from "@/lib/pendencias";
+import { prisma } from "@/lib/prisma";
 import { agruparPorAtleta } from "@/lib/seletivaAtletas";
-import { filtroDaEdicao, EDICAO_ATUAL } from "@/lib/seletivaEvento";
+import { EDICAO_ATUAL, filtroDaEdicao } from "@/lib/seletivaEvento";
 
 export const dynamic = "force-dynamic";
 
-// Início do dia no horário de Brasília (UTC-3, sem horário de verão).
-function inicioDeHoje() {
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  return new Date(`${hoje}T00:00:00-03:00`);
-}
-
-type Indicador = { rotulo: string; valor: string; detalhe?: string; destaque?: boolean };
-
-function Bloco({
-  titulo,
-  href,
-  acao,
-  estado,
-  indicadores,
-}: {
+type Tarefa = {
+  icone: NomeIcone;
+  tom: "erro" | "alerta" | "neutro";
   titulo: string;
-  href: string;
+  detalhe: string;
   acao: string;
-  estado?: { texto: string; aberto: boolean };
-  indicadores: Indicador[];
-}) {
-  const id = `inicio-${titulo.toLowerCase()}`;
-  return (
-    <section aria-labelledby={id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h2 id={id} className="font-heading text-lg font-bold uppercase tracking-wide text-forest-800">
-            {titulo}
-          </h2>
-          {estado && (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-                estado.aberto ? "bg-pitch-50 text-forest-700" : "bg-slate-100 text-slate-700"
-              }`}
-            >
-              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${estado.aberto ? "bg-pitch-600" : "bg-slate-500"}`} />
-              {estado.texto}
-            </span>
-          )}
-        </div>
-        <Link
-          href={href}
-          className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-forest-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-        >
-          {acao} <span aria-hidden="true">&nbsp;→</span>
-        </Link>
-      </div>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {indicadores.map((ind) => (
-          <div key={ind.rotulo} className={`rounded-lg p-3 ${ind.destaque ? "bg-amber-50" : "bg-slate-50"}`}>
-            <dt className="text-xs font-medium text-slate-600">{ind.rotulo}</dt>
-            <dd className="mt-1 font-display text-2xl tabular-nums text-forest-700">{ind.valor}</dd>
-            {ind.detalhe && <dd className="text-xs text-slate-600">{ind.detalhe}</dd>}
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
+  href: string;
+};
+
+const TONS = {
+  erro: "bg-[#fce6e3] text-[#9b1c14]",
+  alerta: "bg-[#fff0d2] text-[#7a4300]",
+  neutro: "bg-[#e9edea] text-[#465149]",
+};
 
 const dataLonga = new Intl.DateTimeFormat("pt-BR", {
   weekday: "long",
@@ -75,7 +36,7 @@ const dataLonga = new Intl.DateTimeFormat("pt-BR", {
   month: "long",
   timeZone: "America/Sao_Paulo",
 });
-const dataHoraJogo = new Intl.DateTimeFormat("pt-BR", {
+const diaJogo = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
   hour: "2-digit",
@@ -83,123 +44,216 @@ const dataHoraJogo = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
 });
 
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+function tempoParado(desde: Date | null) {
+  if (!desde) return "Já pagos e sem andamento.";
+  const dias = Math.floor((Date.now() - desde.getTime()) / 86_400_000);
+  return dias < 1 ? "O mais antigo foi pago hoje." : `O mais antigo espera há ${plural(dias, "dia", "dias")}.`;
+}
+
 export default async function AdminInicioPage() {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
 
   const pode = (secao: string) => temPermissao(session, secao);
-  const hoje = inicioDeHoje();
-  const config = await getConfiguracaoLoja();
-  const blocos: React.ReactNode[] = [];
+  const secoes = secoesPermitidas(session.isMaster, session.permissoes);
+  const hoje = hojeEmBrasilia();
+  const mes = competenciaDoDia(hoje);
+  const inicioDoMes = new Date(`${mes}-01T00:00:00-03:00`);
 
-  if (pode("pedidos")) {
-    // Pedidos arquivados (testes, descartados) não entram em nenhuma contagem.
-    const [criadosHoje, pagosHoje, aguardandoProducao, pendentes] = await Promise.all([
-      prisma.pedido.count({ where: { arquivadoEm: null, dataCriacao: { gte: hoje } } }),
-      prisma.pedido.findMany({
-        where: { arquivadoEm: null, statusPedido: "pago", dataPagamento: { gte: hoje } },
-        select: { valorTotalCents: true },
-      }),
-      prisma.pedido.count({ where: { arquivadoEm: null, statusPedido: "pago", statusOperacional: null } }),
-      prisma.pedido.count({
-        where: {
-          arquivadoEm: null,
-          statusPedido: { in: ["aguardando_pagamento", "aguardando_pix", "processando"] },
-          dataCriacao: { gte: hoje },
-        },
-      }),
-    ]);
-    const aberta = vendasEstaoAbertas(config);
-    blocos.push(
-      <Bloco
-        key="loja"
-        titulo="Loja"
-        href="/admin/pedidos"
-        acao="Ver pedidos"
-        estado={{ texto: aberta ? "Vendas abertas" : "Vendas encerradas", aberto: aberta }}
-        indicadores={[
-          { rotulo: "Pedidos hoje", valor: String(criadosHoje), detalhe: `${pendentes} aguardando pagamento` },
-          { rotulo: "Pagos hoje", valor: String(pagosHoje.length) },
-          { rotulo: "Recebido hoje", valor: formatCents(pagosHoje.reduce((t, p) => t + p.valorTotalCents, 0)) },
-          {
-            rotulo: "A produzir",
-            valor: String(aguardandoProducao),
-            detalhe: "pedidos pagos sem andamento",
-            destaque: aguardandoProducao > 0,
-          },
-        ]}
-      />
-    );
-  }
+  const [pendencias, config, mensalidades, vendas, inscricoes, proximoJogo] = await Promise.all([
+    carregarPendencias(secoes.join(",")),
+    getConfiguracaoLoja(),
+    pode("mensalidades") ? resumoDoMes(mes) : null,
+    pode("pedidos")
+      ? prisma.pedido.aggregate({
+          where: { arquivadoEm: null, statusPedido: "pago", dataPagamento: { gte: inicioDoMes } },
+          _count: { _all: true },
+          _sum: { valorTotalCents: true },
+        })
+      : null,
+    pode("seletiva")
+      ? prisma.inscricaoSeletiva.findMany({ where: { excluidoEm: null, ...filtroDaEdicao(EDICAO_ATUAL) } })
+      : null,
+    pode("agenda")
+      ? prisma.jogo.findFirst({ where: { ativo: true, dataHora: { gte: new Date() } }, orderBy: { dataHora: "asc" } })
+      : null,
+  ]);
 
-  if (pode("seletiva")) {
-    const inscricoes = await prisma.inscricaoSeletiva.findMany({
-      where: { excluidoEm: null, ...filtroDaEdicao(EDICAO_ATUAL) },
+  const tarefas: Tarefa[] = [];
+  const { mensalidades: atraso, pedidos, rascunhos } = pendencias;
+  if (atraso.atletas > 0) {
+    tarefas.push({
+      icone: "mensalidades",
+      tom: "erro",
+      titulo: plural(atraso.atletas, "atleta com mensalidade atrasada", "atletas com mensalidade atrasada"),
+      detalhe: `${formatCents(atraso.valorCents)} em aberto.`,
+      acao: "Cobrar",
+      href: "/admin/mensalidades",
     });
+  }
+  if (pedidos.total > 0) {
+    tarefas.push({
+      icone: "loja",
+      tom: "alerta",
+      titulo: plural(pedidos.total, "pedido pago esperando produção", "pedidos pagos esperando produção"),
+      detalhe: tempoParado(pedidos.maisAntigo),
+      acao: "Ver pedidos",
+      href: "/admin/pedidos",
+    });
+  }
+  if (pendencias.seletiva > 0) {
+    tarefas.push({
+      icone: "seletiva",
+      tom: "alerta",
+      titulo: plural(pendencias.seletiva, "inscrito na seletiva não pagou", "inscritos na seletiva não pagaram"),
+      detalhe: `Seletiva em ${EDICAO_ATUAL.data}.`,
+      acao: "Ver inscritos",
+      href: "/admin/seletiva?status=pendente",
+    });
+  }
+  if (pendencias.cadastros > 0) {
+    tarefas.push({
+      icone: "atletas",
+      tom: "alerta",
+      titulo: plural(pendencias.cadastros, "cadastro de atleta incompleto", "cadastros de atleta incompletos"),
+      detalhe: "Sem os dados completos a cobrança não sai.",
+      acao: "Completar",
+      href: "/admin/atletas?ver=incompletos",
+    });
+  }
+  if (rascunhos.total > 0) {
+    tarefas.push({
+      icone: "site",
+      tom: "neutro",
+      titulo: plural(rascunhos.total, "notícia em rascunho", "notícias em rascunho"),
+      detalhe: rascunhos.total === 1 ? "Ainda não aparece no site." : "Ainda não aparecem no site.",
+      acao: "Revisar",
+      href: "/admin/noticias",
+    });
+  }
+
+  const numeros: { rotulo: string; valor: string; detalhe: string; progresso?: number }[] = [];
+  if (mensalidades && mensalidades.total > 0) {
+    numeros.push({
+      rotulo: "Mensalidades recebidas",
+      valor: formatCents(mensalidades.recebidoCents),
+      detalhe: `de ${formatCents(mensalidades.previstoCents)}`,
+      progresso: Math.round((mensalidades.recebidoCents / Math.max(mensalidades.previstoCents, 1)) * 100),
+    });
+  }
+  if (vendas) {
+    numeros.push({
+      rotulo: "Vendas da loja",
+      valor: formatCents(vendas._sum.valorTotalCents ?? 0),
+      detalhe: `${plural(vendas._count._all, "pedido pago", "pedidos pagos")}, vendas ${vendasEstaoAbertas(config) ? "abertas" : "encerradas"}`,
+    });
+  }
+  if (inscricoes) {
     const atletas = agruparPorAtleta(inscricoes);
-    const aberta = seletivaAbertaAgora(config);
-    blocos.push(
-      <Bloco
-        key="seletiva"
-        titulo="Seletiva"
-        href="/admin/seletiva"
-        acao="Ver inscrições"
-        estado={{ texto: aberta ? "Inscrições abertas" : "Inscrições encerradas", aberto: aberta }}
-        indicadores={[
-          { rotulo: "Inscrições hoje", valor: String(inscricoes.filter((i) => i.criadoEm >= hoje).length) },
-          {
-            rotulo: "Pagas hoje",
-            valor: String(inscricoes.filter((i) => i.statusPagamento === "pago" && i.dataPagamento && i.dataPagamento >= hoje).length),
-          },
-          { rotulo: "Atletas confirmados", valor: String(atletas.filter((a) => a.status === "pago").length) },
-          { rotulo: "Pendentes", valor: String(atletas.filter((a) => a.status === "pendente").length) },
-        ]}
-      />
-    );
+    numeros.push({
+      rotulo: "Seletiva",
+      valor: plural(atletas.filter((a) => a.status === "pago").length, "confirmado", "confirmados"),
+      detalhe: `de ${plural(atletas.length, "inscrito", "inscritos")}, inscrições ${seletivaAbertaAgora(config) ? "abertas" : "encerradas"}`,
+    });
   }
-
-  if (pode("noticias") || pode("agenda") || pode("videos")) {
-    const [proximoJogo, publicadas, rascunhos, videos] = await Promise.all([
-      pode("agenda")
-        ? prisma.jogo.findFirst({ where: { ativo: true, dataHora: { gte: new Date() } }, orderBy: { dataHora: "asc" } })
-        : null,
-      pode("noticias") ? prisma.noticia.count({ where: { ativo: true } }) : 0,
-      pode("noticias") ? prisma.noticia.count({ where: { ativo: false } }) : 0,
-      pode("videos") ? prisma.video.count({ where: { ativo: true } }) : 0,
-    ]);
-    const indicadores: Indicador[] = [];
-    if (pode("agenda")) {
-      indicadores.push({
-        rotulo: "Próximo jogo",
-        valor: proximoJogo ? dataHoraJogo.format(proximoJogo.dataHora) : "-",
-        detalhe: proximoJogo ? `contra ${proximoJogo.adversario}` : "nenhum jogo marcado",
-      });
-    }
-    if (pode("noticias")) {
-      indicadores.push({ rotulo: "Notícias publicadas", valor: String(publicadas) });
-      indicadores.push({ rotulo: "Rascunhos", valor: String(rascunhos) });
-    }
-    if (pode("videos")) indicadores.push({ rotulo: "Vídeos no site", valor: String(videos) });
-    const primeiro = pode("noticias") ? "/admin/noticias" : pode("agenda") ? "/admin/agenda" : "/admin/videos";
-    blocos.push(
-      <Bloco key="conteudo" titulo="Conteúdo" href={primeiro} acao="Gerenciar conteúdo" indicadores={indicadores} />
-    );
+  if (proximoJogo) {
+    numeros.push({
+      rotulo: "Próximo jogo",
+      valor: diaJogo.format(proximoJogo.dataHora).replace(", ", " às "),
+      detalhe: `contra ${proximoJogo.adversario}`,
+    });
   }
-
-  const primeiroNome = session.nome.trim().split(/\s+/)[0] || "equipe";
 
   return (
     <div>
-      <p className="text-sm text-slate-600 first-letter:uppercase">{dataLonga.format(new Date())}</p>
-      <h1 className="mb-6 min-w-0 break-words font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-        Olá, {primeiroNome}
-      </h1>
-      {blocos.length > 0 ? (
-        <div className="space-y-5">{blocos}</div>
+      <p className="text-sm text-painel-suave first-letter:uppercase">{dataLonga.format(new Date())}</p>
+      <CabecalhoPagina titulo="O que precisa de você hoje" />
+
+      {secoes.length === 0 ? (
+        <div className={cartao}>
+          <EstadoVazio icone="usuarios" titulo="Sua conta ainda não tem nenhuma seção liberada.">
+            Fale com o administrador do painel.
+          </EstadoVazio>
+        </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-slate-600">
-          Sua conta ainda não tem nenhuma seção liberada. Fale com o administrador.
-        </p>
+        <div className="space-y-6">
+          <section aria-labelledby="para-resolver" className={`overflow-hidden ${cartao}`}>
+            <div className="flex items-center justify-between gap-3 px-5 py-4">
+              <h2 id="para-resolver" className="font-semibold">
+                Para resolver
+              </h2>
+              {tarefas.length > 0 && (
+                <span className="text-sm text-painel-suave">{plural(tarefas.length, "pendência", "pendências")}</span>
+              )}
+            </div>
+            {tarefas.length === 0 ? (
+              <div className="border-t border-painel-linha">
+                <EstadoVazio icone="certo" titulo="Tudo em dia">
+                  Quando algo precisar de você, aparece aqui.
+                </EstadoVazio>
+              </div>
+            ) : (
+              <ul>
+                {tarefas.map((t) => (
+                  <li
+                    key={t.titulo}
+                    className="relative flex items-center gap-4 border-t border-painel-linha px-5 py-4 transition-colors hover:bg-painel-fundo/70"
+                  >
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] ${TONS[t.tom]}`}>
+                      <Icone nome={t.icone} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold leading-snug">{t.titulo}</p>
+                      <p className="mt-0.5 text-sm text-painel-suave">{t.detalhe}</p>
+                    </div>
+                    <Link
+                      href={t.href}
+                      className="inline-flex min-h-11 shrink-0 items-center rounded-lg text-sm font-semibold text-forest-500 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-forest-500 sm:border sm:border-painel-controle sm:bg-white sm:px-4"
+                    >
+                      <span className="sr-only sm:not-sr-only">{t.acao}</span>
+                      <Icone nome="direita" className="h-5 w-5 text-painel-suave sm:hidden" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {numeros.length > 0 && (
+            <section aria-labelledby="mes-em-numeros" className={`p-5 ${cartao}`}>
+              <h2 id="mes-em-numeros" className="mb-4 font-semibold">
+                {maiuscula(nomeDoMes(mes))} em números
+              </h2>
+              <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:flex">
+                {numeros.map((n, i) => (
+                  <div
+                    key={n.rotulo}
+                    className={`min-w-0 ${n.progresso !== undefined ? "lg:flex-[1.6]" : "lg:flex-1"} ${
+                      i > 0 ? "lg:border-l lg:border-painel-linha lg:pl-6" : ""
+                    }`}
+                  >
+                    <dt className="text-sm text-painel-suave">{n.rotulo}</dt>
+                    <dd className="mt-1 text-2xl font-bold leading-tight tabular-nums">{n.valor}</dd>
+                    <dd className="mt-0.5 text-sm text-painel-suave">{n.detalhe}</dd>
+                    {n.progresso !== undefined && (
+                      <dd className="mt-2.5">
+                        <div
+                          role="img"
+                          aria-label={`${n.progresso}% recebido`}
+                          className="h-2 overflow-hidden rounded-full bg-[#e3e9e4]"
+                        >
+                          <div className="h-full rounded-full bg-forest-500" style={{ width: `${n.progresso}%` }} />
+                        </div>
+                      </dd>
+                    )}
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+        </div>
       )}
     </div>
   );

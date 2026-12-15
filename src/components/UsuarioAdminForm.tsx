@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { botaoPrimario, botaoSecundario } from "@/components/AdminUi";
 import { GRUPOS_SECOES_ADMIN, SECOES_ADMIN } from "@/lib/constants";
 import { gerarSenhaAleatoria, MENSAGEM_SENHA_CURTA, SENHA_MINIMA } from "@/lib/senha";
 
@@ -154,10 +155,10 @@ export function UsuarioAdminForm({ usuarioInicial }: { usuarioInicial?: UsuarioF
       {!form.isMaster && (
         <fieldset>
           <legend className="mb-2 text-sm font-medium">Seções que esse usuário pode ver</legend>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {GRUPOS_SECOES_ADMIN.map((grupo) => (
-              <fieldset key={grupo.titulo} className="rounded-lg border border-slate-200 bg-white p-3">
-                <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-forest-700">
+              <fieldset key={grupo.titulo} className="rounded-lg border border-painel-linha bg-white p-3">
+                <legend className="px-1 text-sm font-semibold text-forest-500">
                   {grupo.titulo}
                 </legend>
                 {grupo.chaves.map((chave) => (
@@ -184,13 +185,13 @@ export function UsuarioAdminForm({ usuarioInicial }: { usuarioInicial?: UsuarioF
           type="submit"
           disabled={enviando}
           aria-busy={enviando}
-          className="min-h-11 rounded-md bg-forest-700 px-5 font-heading text-sm font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50"
+          className={botaoPrimario}
         >
           {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Criar usuário"}
         </button>
         <Link
           href="/admin/usuarios"
-          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+          className={botaoSecundario}
         >
           Cancelar
         </Link>

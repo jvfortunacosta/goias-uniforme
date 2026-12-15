@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AdminDeleteButton } from "@/components/AdminDeleteButton";
-import { Selo } from "@/components/ChipsFiltro";
+import { Selo } from "@/components/AdminUi";
 import { miniaturaYoutube } from "@/lib/format";
 
 type VideoItem = { id: string; titulo: string; youtubeId: string; ativo: boolean };
@@ -70,7 +70,7 @@ export function VideosAdminLista({ videos }: { videos: VideoItem[] }) {
       <p id="videos-instrucao" className="mb-3 text-sm text-slate-600">
         Arraste pela alça ou use as setas pra mudar a ordem em que os vídeos aparecem no site.
       </p>
-      <ol aria-describedby="videos-instrucao" className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <ol aria-describedby="videos-instrucao" className="divide-y divide-painel-linha overflow-hidden rounded-2xl border border-painel-linha bg-white">
         {lista.map((video, i) => (
           <li
             key={video.id}

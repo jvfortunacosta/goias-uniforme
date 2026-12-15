@@ -40,6 +40,15 @@ const config: Config = {
           light: "#1a1a1a",
         },
         chalk: "#f7f8f6",
+        // Tons neutros do painel da equipe (/admin).
+        painel: {
+          fundo: "#f5f7f5",
+          linha: "#dde3de",
+          controle: "#c3ccc5",
+          suave: "#56625b",
+          tinta: "#14201a",
+          realce: "#e4f3ea",
+        },
         slate: {
           50: "#f5f5f7",
           100: "#e8e8ed",

@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { agruparPedidos } from "@/lib/pedidosAgrupados";
+import { getAdminSession, temPermissao } from "@/lib/auth";
+import { getConfiguracaoLoja, vendasEstaoAbertas } from "@/lib/loja";
+import { botaoSecundario, CabecalhoPagina, Selo } from "@/components/AdminUi";
+import { BotaoConfigurar } from "@/components/BotaoConfigurar";
 import { PedidosAdminLista } from "@/components/PedidosAdminLista";
 
 export const dynamic = "force-dynamic";
@@ -11,24 +15,36 @@ export default async function AdminPedidosPage({
 }) {
   const { aba, q, pedido } = await searchParams;
 
-  const pedidos = await prisma.pedido.findMany({
-    orderBy: { dataCriacao: "desc" },
-    include: { itens: true },
-  });
+  const [pedidos, config, session] = await Promise.all([
+    prisma.pedido.findMany({ orderBy: { dataCriacao: "desc" }, include: { itens: true } }),
+    getConfiguracaoLoja(),
+    getAdminSession(),
+  ]);
+  const aberta = vendasEstaoAbertas(config);
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="min-w-0 break-words font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-          Pedidos
-        </h1>
-        <a
-          href="/api/admin/pedidos/export"
-          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 px-4 text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-        >
-          Exportar CSV
-        </a>
-      </div>
+      <CabecalhoPagina
+        titulo="Pedidos"
+        acoes={
+          <>
+            <a href="/api/admin/pedidos/export" className={botaoSecundario}>
+              Exportar
+            </a>
+            {session && temPermissao(session, "config") && (
+              <BotaoConfigurar
+                titulo="Abrir e fechar vendas"
+                tipo="loja"
+                aberta={config.vendasAbertas}
+                dataLimite={config.dataLimite?.toISOString() ?? null}
+                mensagem={config.mensagemEncerramento}
+              />
+            )}
+          </>
+        }
+      >
+        <Selo tom={aberta ? "sucesso" : "neutro"}>{aberta ? "Vendas abertas" : "Vendas encerradas"}</Selo>
+      </CabecalhoPagina>
 
       <PedidosAdminLista
         compras={agruparPedidos(pedidos, new Date())}

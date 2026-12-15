@@ -62,12 +62,15 @@ export function JanelaAberturaControle({
   aberta,
   dataLimite,
   mensagem,
+  compacto = false,
 }: {
   tipo: Tipo;
   /** Chave ligada/desligada (sem considerar a data limite). */
   aberta: boolean;
   dataLimite: string | null;
   mensagem: string;
+  /** Uma coluna só, pra caber no painel lateral. */
+  compacto?: boolean;
 }) {
   const textos = TEXTOS[tipo];
   const router = useRouter();
@@ -129,10 +132,10 @@ export function JanelaAberturaControle({
   return (
     <section
       aria-labelledby={`${idBase}-titulo`}
-      className="mb-6 rounded-xl border border-slate-200 bg-white shadow-sm"
+      className="rounded-2xl border border-painel-linha bg-white"
     >
       <div
-        className={`flex flex-wrap items-center justify-between gap-4 rounded-t-xl border-b p-4 ${
+        className={`flex flex-wrap items-center justify-between gap-4 rounded-t-2xl border-b p-4 ${
           abertaAgora ? "border-forest-200 bg-forest-50" : "border-slate-200 bg-slate-50"
         }`}
       >
@@ -181,7 +184,7 @@ export function JanelaAberturaControle({
         </button>
       </div>
 
-      <form onSubmit={salvarDetalhes} className="grid gap-4 p-4 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+      <form onSubmit={salvarDetalhes} className={`grid gap-4 p-4 ${compacto ? "" : "md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]"}`}>
         <div>
           <label htmlFor={`${idBase}-data`} className="mb-1 block text-sm font-medium text-ink">
             Data limite <span className="font-normal text-slate-600">(opcional)</span>
@@ -226,7 +229,7 @@ export function JanelaAberturaControle({
             Aparece no site quando estiver encerrado.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+        <div className={`flex flex-wrap items-center gap-3 ${compacto ? "" : "md:col-span-2"}`}>
           <button
             type="submit"
             disabled={!alterado || salvando}

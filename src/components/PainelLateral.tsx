@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Icone } from "@/components/Icone";
 
 // Painel de detalhe que abre pela direita, com <dialog> nativo: foco preso
 // dentro, Esc ou clique fora fecham, e o foco volta pra quem abriu.
@@ -47,13 +48,13 @@ export function PainelLateral({
     >
       {aberto && (
         <div className="flex h-full flex-col">
-          <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
+          <div className="flex items-start justify-between gap-3 border-b border-painel-linha p-5">
             <div className="min-w-0">
-              <h2 id="painel-lateral-titulo" className="font-heading text-lg font-bold text-forest-800">
+              <h2 id="painel-lateral-titulo" className="font-heading text-xl font-bold text-painel-tinta">
                 {titulo}
               </h2>
               {cabecalho && (
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-painel-suave">
                   {cabecalho}
                 </div>
               )}
@@ -62,11 +63,9 @@ export function PainelLateral({
               type="button"
               onClick={() => ref.current?.close()}
               aria-label="Fechar detalhes"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-painel-suave hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
             >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
+              <Icone nome="fechar" />
             </button>
           </div>
           <div className="flex-1 space-y-6 overflow-y-auto p-5 text-sm">{children}</div>
@@ -88,7 +87,7 @@ export function SecaoPainel({
 }) {
   return (
     <section>
-      <h3 className="mb-2 font-heading text-xs font-bold uppercase tracking-wide text-forest-700">
+      <h3 className="mb-2 text-[15px] font-semibold text-painel-tinta">
         {titulo}
       </h3>
       {lista ? children : <dl className="space-y-1.5">{children}</dl>}
@@ -99,7 +98,7 @@ export function SecaoPainel({
 export function ItemPainel({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5">
-      <dt className="text-slate-500">{rotulo}</dt>
+      <dt className="text-painel-suave">{rotulo}</dt>
       <dd className="text-right text-ink">{children}</dd>
     </div>
   );

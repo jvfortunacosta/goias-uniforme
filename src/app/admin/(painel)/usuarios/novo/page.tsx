@@ -1,11 +1,10 @@
 import { UsuarioAdminForm } from "@/components/UsuarioAdminForm";
+import { CabecalhoPagina } from "@/components/AdminUi";
 
 export default function NovoUsuarioPage() {
   return (
     <div>
-      <h1 className="mb-6 font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-        Novo usuário
-      </h1>
+      <CabecalhoPagina titulo="Novo usuário" voltar={{ href: "/admin/usuarios", rotulo: "Usuários" }} />
       <UsuarioAdminForm />
     </div>
   );

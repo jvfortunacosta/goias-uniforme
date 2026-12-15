@@ -1,0 +1,21 @@
+// Campos do formulário de atleta. Fora do componente porque a página, que roda
+// no servidor, também usa os valores vazios.
+export const CAMPOS_TEXTO = [
+  "nome",
+  "cpf",
+  "email",
+  "telefone",
+  "dataNascimento",
+  "responsavelNome",
+  "responsavelCpf",
+  "responsavelEmail",
+  "responsavelTelefone",
+  "planoId",
+  "valorEspecial",
+  "cobrarDesde",
+  "observacoes",
+] as const;
+export type Campo = (typeof CAMPOS_TEXTO)[number];
+export type AtletaFormData = Record<Campo, string>;
+
+export const ATLETA_VAZIO = Object.fromEntries(CAMPOS_TEXTO.map((c) => [c, ""])) as AtletaFormData;

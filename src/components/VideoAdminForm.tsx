@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { botaoPrimario, botaoSecundario } from "@/components/AdminUi";
 import { useRouter } from "next/navigation";
 import { extrairYoutubeId, miniaturaYoutube } from "@/lib/format";
 
@@ -93,7 +94,7 @@ export function VideoAdminForm({
         />
         <div id="video-link-status" role="status" aria-live="polite" className="mt-2">
           {youtubeId ? (
-            <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2">
+            <div className="flex items-center gap-3 rounded-lg border border-painel-linha bg-slate-50 p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={miniaturaYoutube(youtubeId)} alt="" width={160} height={90} className="h-[5.625rem] w-40 rounded-md bg-slate-200 object-cover" />
               <p className="text-sm text-forest-700">Vídeo encontrado. Confira se a miniatura é a certa.</p>
@@ -123,13 +124,13 @@ export function VideoAdminForm({
           type="submit"
           disabled={enviando}
           aria-busy={enviando}
-          className="min-h-11 rounded-md bg-forest-700 px-5 font-heading text-sm font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50"
+          className={botaoPrimario}
         >
           {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Adicionar vídeo"}
         </button>
         <Link
           href="/admin/videos"
-          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+          className={botaoSecundario}
         >
           Cancelar
         </Link>

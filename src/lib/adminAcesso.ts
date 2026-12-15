@@ -4,6 +4,7 @@ import { SECOES_ADMIN } from "./constants";
 // pertence (nem sempre bate com o nome da seção: as rotas de agenda ficam
 // em /api/admin/jogos).
 export const CAMINHO_SECAO: Record<string, string> = {
+  mensalidades: "/admin/mensalidades",
   pedidos: "/admin/pedidos",
   produtos: "/admin/produtos",
   producao: "/admin/producao",
@@ -15,6 +16,8 @@ export const CAMINHO_SECAO: Record<string, string> = {
 };
 
 const SEGMENTO_PARA_SECAO: Record<string, string> = {
+  mensalidades: "mensalidades",
+  atletas: "mensalidades",
   pedidos: "pedidos",
   produtos: "produtos",
   producao: "producao",
@@ -54,6 +57,11 @@ export function podeAcessarSegmento(
   if (varias) return varias.some((s) => permissoes.includes(s));
   const secao = SEGMENTO_PARA_SECAO[primeiroSegmento];
   return secao !== undefined && permissoes.includes(secao);
+}
+
+/** Seções que a pessoa pode ver. Master vê todas. */
+export function secoesPermitidas(isMaster: boolean, permissoes: string[]): string[] {
+  return SECOES_ADMIN.map((s) => s.chave as string).filter((c) => isMaster || permissoes.includes(c));
 }
 
 export function primeiraSecaoPermitida(isMaster: boolean, permissoes: string[]): string {

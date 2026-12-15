@@ -23,11 +23,16 @@ export function linkWhatsApp(
   nomeCompleto: string,
   assunto = "sobre a sua inscrição na seletiva"
 ) {
-  const d = normalizarTelefone(telefone).replace(/^0/, "");
-  if (d.length !== 10 && d.length !== 11) return null;
   const primeiroNome = nomeCompleto.trim().split(/\s+/)[0] ?? "";
   const nome = primeiroNome.charAt(0).toUpperCase() + primeiroNome.slice(1).toLowerCase();
   const mensagem = `Olá, ${nome}! Aqui é da equipe do Goiás F.A., ${assunto}.`;
+  return linkWhatsAppCom(telefone, mensagem);
+}
+
+/** Link do WhatsApp com a mensagem inteira já escrita. */
+export function linkWhatsAppCom(telefone: string, mensagem: string) {
+  const d = normalizarTelefone(telefone).replace(/^0/, "");
+  if (d.length !== 10 && d.length !== 11) return null;
   return `https://wa.me/55${d}?text=${encodeURIComponent(mensagem)}`;
 }
 

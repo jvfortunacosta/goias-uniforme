@@ -96,3 +96,13 @@ export function isValidCpf(cpf: string): boolean {
 export function miniaturaYoutube(youtubeId: string) {
   return `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`;
 }
+
+/** "75", "75,00" ou "1.250,50" em centavos. null se não for um valor. */
+export function centavosDe(texto: string): number | null {
+  const t = texto.replace(/[R$\s]/g, "");
+  const normal = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/\.(?=\d{3}(\D|$))/g, "");
+  return /^\d+(\.\d{1,2})?$/.test(normal) ? Math.round(Number(normal) * 100) : null;
+}
+
+/** Centavos no formato de campo de texto: 7500 vira "75,00". */
+export const textoDeCentavos = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
