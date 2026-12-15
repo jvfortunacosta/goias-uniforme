@@ -31,7 +31,8 @@ const SEGMENTO_PARA_SECAO: Record<string, string> = {
 
 // Rotas que qualquer admin autenticado pode usar, independente de permissão
 // por seção (sair precisa funcionar pra qualquer conta, inclusive as restritas).
-const SEGMENTOS_LIVRES = new Set(["logout"]);
+// O vazio é o Início, /admin, que só mostra o que a conta pode ver.
+const SEGMENTOS_LIVRES = new Set(["logout", ""]);
 
 // Rotas usadas por mais de uma seção: basta ter uma delas (o upload de imagem
 // serve aos formulários de Produtos e de Notícias).

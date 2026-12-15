@@ -104,3 +104,12 @@ test("SEC-13: upload recusa conta sem Produtos/Notícias e arquivo que não é i
   // 400 quando o R2 está configurado (local); 503 se não estiver. Nos dois casos nada é enviado.
   assert.ok([400, 503].includes(arquivoFalso.status), `status ${arquivoFalso.status}`);
 });
+
+test("Início do painel: sem login vai direto pra entrada, e conta restrita entra", { skip: pular }, async () => {
+  const semLogin = await fetch(`${BASE}/admin`, { redirect: "manual" });
+  assert.equal(semLogin.status, 307);
+  assert.match(semLogin.headers.get("location") ?? "", /\/admin\/login/);
+  const restrito = await tokenTemporario(["seletiva"]);
+  const comLogin = await fetch(`${BASE}/admin`, { redirect: "manual", headers: { cookie: `admin_session=${restrito}` } });
+  assert.equal(comLogin.status, 200);
+});
