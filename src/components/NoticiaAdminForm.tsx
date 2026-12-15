@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { botaoPrimario, botaoSecundario } from "@/components/AdminUi";
 import { useRouter } from "next/navigation";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { TextoFormatado } from "@/components/TextoFormatado";
@@ -149,7 +150,7 @@ export function NoticiaAdminForm({ noticiaInicial }: { noticiaInicial?: NoticiaF
       <div>
         <label htmlFor="noticia-conteudo" className="mb-1 block text-sm font-medium">Conteúdo</label>
         <div className="overflow-hidden rounded-md border border-slate-400 bg-white focus-within:border-forest-500 focus-within:ring-2 focus-within:ring-forest-500/20">
-          <div role="toolbar" aria-label="Formatação do conteúdo" aria-controls="noticia-conteudo" className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-1">
+          <div role="toolbar" aria-label="Formatação do conteúdo" aria-controls="noticia-conteudo" className="flex flex-wrap items-center gap-1 border-b border-painel-linha bg-slate-50 px-1">
             <button type="button" onClick={() => formatar("negrito")} disabled={visualizar} aria-label="Negrito" title="Negrito (Ctrl/Cmd + B)" className={`${botaoFerramenta} font-bold`}>
               B
             </button>
@@ -235,13 +236,13 @@ export function NoticiaAdminForm({ noticiaInicial }: { noticiaInicial?: NoticiaF
           type="submit"
           disabled={enviando}
           aria-busy={enviando}
-          className="min-h-11 rounded-md bg-forest-700 px-5 font-heading text-sm font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50"
+          className={botaoPrimario}
         >
           {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Criar notícia"}
         </button>
         <Link
           href="/admin/noticias"
-          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+          className={botaoSecundario}
         >
           Cancelar
         </Link>

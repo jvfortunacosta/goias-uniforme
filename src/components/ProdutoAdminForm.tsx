@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { botaoPrimario, botaoSecundario } from "@/components/AdminUi";
 import { useRouter } from "next/navigation";
 import { TAMANHOS_MASCULINO, TAMANHOS_FEMININO, CATEGORIAS_PRODUTO } from "@/lib/constants";
 import { ImageUploadField } from "@/components/ImageUploadField";
@@ -218,7 +219,7 @@ export function ProdutoAdminForm({
         </div>
       </div>
 
-      <fieldset className="rounded-lg border border-slate-200 p-3">
+      <fieldset className="rounded-lg border border-painel-linha p-3">
         <legend className="px-1 text-sm font-medium">Promoção (opcional)</legend>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -375,13 +376,13 @@ export function ProdutoAdminForm({
           type="submit"
           disabled={enviando}
           aria-busy={enviando}
-          className="min-h-11 rounded-md bg-forest-700 px-5 font-heading font-bold uppercase tracking-wide text-white transition hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50"
+          className={botaoPrimario}
         >
           {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Criar produto"}
         </button>
         <Link
           href="/admin/produtos"
-          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
+          className={botaoSecundario}
         >
           Cancelar
         </Link>

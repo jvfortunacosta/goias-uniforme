@@ -217,3 +217,106 @@ model AdminLog {
 
   @@index([criadoEm])
 }
+
+// ---------------------------------------------------------------------------
+// Mensalidades dos atletas
+
+// Categoria e valor cobrado por mês. Editável no painel.
+model PlanoMensalidade {
+  id         String   @id
+  nome       String
+  valorCents Int
+  ordem      Int      @default(0)
+  atletas    Atleta[]
+}
+
+// Linha única (id 1), como em ConfiguracaoLoja.
+model ConfiguracaoMensalidade {
+  id                 Int     @id @default(1)
+  diaVencimento      Int     @default(10)
+  // Ligada: a rotina diária cria as cobranças do mês e manda os avisos.
+  cobrancaAutomatica Boolean @default(false)
+}
+
+model Atleta {
+  id                  String            @id @default(cuid())
+  nome                String
+  cpf                 String?
+  email               String?
+  telefone            String?
+  dataNascimento      DateTime?         @db.Date
+  // Preenchido quando o atleta é menor: a cobrança e os avisos vão pro
+  // responsável, nunca pro menor.
+  responsavelNome     String?
+  responsavelCpf      String?
+  responsavelEmail    String?
+  responsavelTelefone String?
+  planoId             String
+  plano               PlanoMensalidade  @relation(fields: [planoId], references: [id])
+  // Valor combinado só com este atleta (bolsa, desconto). Vazio = valor do plano.
+  valorEspecialCents  Int?
+  // Primeiro mês cobrado, no formato "2027-01".
+  cobrarDesde         String
+  ativo               Boolean           @default(true)
+  observacoes         String?           @db.Text
+  asaasClienteId      String?
+  criadoEm            DateTime          @default(now())
+  atualizadoEm        DateTime          @updatedAt
+  mensalidades        Mensalidade[]
+  historico           HistoricoAtleta[]
+
+  @@index([ativo, nome])
+}
+
+model Mensalidade {
+  id              String    @id @default(cuid())
+  atletaId        String
+  atleta          Atleta    @relation(fields: [atletaId], references: [id], onDelete: Restrict)
+  // Mês cobrado, no formato "2027-01". Um atleta tem no máximo uma por mês.
+  competencia     String
+  valorCents      Int
+  vencimento      DateTime  @db.Date
+  // aberta, paga ou isenta. "Atrasada" não é gravada: é aberta com vencimento passado.
+  status          String    @default("aberta")
+  pagoEm          DateTime? @db.Date
+  // pix, boleto, cartao, dinheiro ou outro.
+  formaPagamento  String?
+  // true quando alguém da equipe registrou o pagamento na mão.
+  pagoManualmente Boolean   @default(false)
+  asaasCobrancaId String?   @unique
+  linkPagamento   String?
+  criadoEm        DateTime  @default(now())
+
+  historico HistoricoAtleta[]
+
+  @@unique([atletaId, competencia])
+  @@index([competencia, status])
+  @@index([status, vencimento])
+}
+
+// Linha do tempo da ficha: avisos enviados, pagamentos, mudanças.
+model HistoricoAtleta {
+  id            String       @id @default(cuid())
+  atletaId      String
+  atleta        Atleta       @relation(fields: [atletaId], references: [id], onDelete: Restrict)
+  mensalidadeId String?
+  mensalidade   Mensalidade? @relation(fields: [mensalidadeId], references: [id], onDelete: SetNull)
+  // email, whatsapp, pagamento, cobranca ou cadastro.
+  tipo          String
+  descricao     String
+  // Quem fez, quando foi alguém da equipe. Vazio = automático.
+  autor         String?
+  // Impede mandar duas vezes o mesmo aviso automático.
+  chave         String?      @unique
+  criadoEm      DateTime     @default(now())
+
+  @@index([atletaId, criadoEm])
+  @@index([mensalidadeId])
+}
+
+// Eventos do Asaas já processados. O Asaas pode mandar o mesmo mais de uma vez.
+model EventoAsaas {
+  id         String   @id
+  tipo       String
+  recebidoEm DateTime @default(now())
+}

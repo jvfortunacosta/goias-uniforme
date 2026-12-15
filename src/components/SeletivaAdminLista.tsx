@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatCents } from "@/lib/format";
 import {
@@ -10,7 +10,19 @@ import {
   type AtletaSeletiva,
   type StatusAtleta,
 } from "@/lib/seletivaAtletas";
+import {
+  AbasFiltro,
+  botaoSecundario,
+  botaoVerde,
+  CampoBusca,
+  campoTexto,
+  cartao,
+  EstadoVazio,
+  Selo,
+} from "@/components/AdminUi";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Icone } from "@/components/Icone";
+import { MenuSuspenso } from "@/components/MenuSuspenso";
 import { ItemPainel, PainelLateral, SecaoPainel } from "@/components/PainelLateral";
 
 type FiltroStatus = "todos" | StatusAtleta | "excluidos";
@@ -120,6 +132,8 @@ export function SeletivaAdminLista({
   // Mantém filtros na URL pra dar pra compartilhar ou voltar pra mesma visão.
   useEffect(() => {
     const params = new URLSearchParams();
+    const edicao = new URLSearchParams(window.location.search).get("edicao");
+    if (edicao) params.set("edicao", edicao);
     if (status !== "todos") params.set("status", status);
     if (busca) params.set("q", busca);
     if (ordem !== "recentes") params.set("ordem", ordem);
@@ -172,79 +186,29 @@ export function SeletivaAdminLista({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por status">
-        {FILTROS.filter((f) => f.valor !== "excluidos" || excluidos.length > 0).map((f) => {
-          const ativo = status === f.valor;
-          return (
-            <button
-              key={f.valor}
-              type="button"
-              onClick={() => setStatus(f.valor)}
-              aria-pressed={ativo}
-              className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 ${
-                ativo
-                  ? "border-forest-700 bg-forest-700 text-white"
-                  : "border-slate-300 text-slate-600 hover:border-forest-400"
-              }`}
-            >
-              {f.label}
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                  ativo ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {contagem[f.valor]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="flex-1">
-          <label htmlFor="busca-seletiva" className="mb-1 block text-sm font-medium text-ink">
-            Buscar atleta
-          </label>
-          <div className="relative">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-            <input
-              id="busca-seletiva"
-              type="search"
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              placeholder="Nome, e-mail ou telefone"
-              className="min-h-11 w-full rounded-lg border border-slate-400 bg-white pl-9 pr-3 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
-            />
-          </div>
-        </div>
-        <div>
-          <label htmlFor="ordem-seletiva" className="mb-1 block text-sm font-medium text-ink">
-            Ordenar por
-          </label>
-          <select
-            id="ordem-seletiva"
-            value={ordem}
-            onChange={(e) => setOrdem(e.target.value as Ordem)}
-            className="min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20 sm:w-56"
-          >
-            {Object.entries(ORDENS).map(([chave, o]) => (
-              <option key={chave} value={chave}>
-                {o.rotulo}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className={cartao}>
+      <AbasFiltro
+        rotulo="Situação do pagamento"
+        valor={status}
+        aoMudar={setStatus}
+        opcoes={FILTROS.filter(
+          (f) => (f.valor !== "excluidos" && f.valor !== "recusado") || contagem[f.valor] > 0 || status === f.valor
+        ).map((f) => ({ ...f, total: contagem[f.valor] }))}
+      />
+      <div className="flex flex-wrap gap-2.5 border-b border-painel-linha px-4 py-3.5 sm:px-5">
+        <CampoBusca rotulo="Buscar inscrito" exemplo="Buscar por nome, e-mail ou telefone" valor={texto} aoMudar={setTexto} />
+        <select
+          aria-label="Ordenar por"
+          value={ordem}
+          onChange={(e) => setOrdem(e.target.value as Ordem)}
+          className={`${campoTexto} !w-[10.25rem] flex-none sm:!w-56`}
+        >
+          {Object.entries(ORDENS).map(([chave, o]) => (
+            <option key={chave} value={chave}>
+              {o.rotulo}
+            </option>
+          ))}
+        </select>
       </div>
 
       <p className="sr-only" role="status" aria-atomic="true">
@@ -252,7 +216,7 @@ export function SeletivaAdminLista({
       </p>
 
       {visiveis.length === 0 ? (
-        <EstadoVazio
+        <SemResultado
           busca={busca}
           status={status}
           aoLimparBusca={() => {
@@ -263,103 +227,86 @@ export function SeletivaAdminLista({
         />
       ) : (
         <>
-          <div className="hidden rounded-lg border border-slate-200 bg-white lg:block">
-            <table className="w-full table-fixed text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
-                  <th scope="col" className="px-2 py-3 xl:px-3">Nome</th>
-                  <th scope="col" className="w-24 px-2 py-3 xl:w-32 xl:px-3">Idade</th>
-                  <th scope="col" className="w-[4.5rem] px-2 py-3 xl:w-20 xl:px-3">Altura</th>
-                  <th scope="col" className="w-[4.5rem] px-2 py-3 xl:w-20 xl:px-3">Peso</th>
-                  <th scope="col" className="w-[15%] px-2 py-3 xl:px-3">Cidade</th>
-                  <th scope="col" className="w-28 px-2 py-3 xl:w-32 xl:px-3">Status</th>
-                  <th scope="col" className="w-[6.75rem] px-2 py-3 text-right xl:px-3">
-                    <span className="sr-only">Ações</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visiveis.map((atleta) => (
-                  <tr
-                    key={atleta.principal.id}
-                    onClick={() => setAberto(atleta)}
-                    className="cursor-pointer border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50"
-                  >
-                    <td className="px-2 py-3 xl:px-3">
-                      <div className="flex items-start gap-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setAberto(atleta);
-                          }}
-                          className="line-clamp-2 min-w-0 break-words rounded text-left font-medium text-ink hover:text-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-                        >
-                          {atleta.principal.nomeCompleto}
-                        </button>
-                        <AlertaDados atleta={atleta} aoAbrir={() => setAberto(atleta)} />
-                      </div>
-                      <MaisTentativas atleta={atleta} />
-                    </td>
-                    <td className="px-2 py-3 tabular-nums text-slate-600 xl:px-3">
-                      <Idade atleta={atleta} />
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 tabular-nums text-slate-600 xl:px-3">
-                      {atleta.principal.alturaCm} cm
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 tabular-nums text-slate-600 xl:px-3">
-                      {atleta.principal.pesoKg} kg
-                    </td>
-                    <td className="truncate px-2 py-3 text-slate-600 xl:px-3">{atleta.principal.cidade}</td>
-                    <td className="px-2 py-3 xl:px-3">
-                      <SeloStatus status={atleta.status} />
-                    </td>
-                    <td className="px-2 py-3 text-right xl:px-3" onClick={(e) => e.stopPropagation()}>
-                      {acoes(atleta)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <ul className="space-y-3 lg:hidden">
-            {visiveis.map((atleta) => (
-              <li
-                key={atleta.principal.id}
-                className="relative rounded-lg border border-slate-200 bg-white p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+          <table className="hidden w-full table-fixed text-[15px] md:table">
+            <thead>
+              <tr className="border-b border-painel-linha bg-painel-fundo/60 text-left text-[13px] font-semibold text-painel-suave">
+                <th scope="col" className="py-2.5 pl-5 pr-3 font-semibold">Inscrito</th>
+                <th scope="col" className="w-36 px-3 py-2.5 font-semibold">Pagamento</th>
+                <th scope="col" className="w-[20%] px-3 py-2.5 font-semibold">Cidade</th>
+                <th scope="col" className="w-24 px-3 py-2.5 font-semibold">Inscrição</th>
+                <th scope="col" className="w-[7.5rem] py-2.5 pl-3 pr-4">
+                  <span className="sr-only">Ações</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#e9edea]">
+              {visiveis.map((atleta) => (
+                <tr
+                  key={atleta.principal.id}
+                  onClick={() => setAberto(atleta)}
+                  className="cursor-pointer transition-colors hover:bg-painel-fundo/70"
+                >
+                  <td className="py-3 pl-5 pr-3">
                     <div className="flex items-start gap-1">
                       <button
                         type="button"
-                        onClick={() => setAberto(atleta)}
-                        className="block min-w-0 truncate text-left font-medium text-ink after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-forest-500"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAberto(atleta);
+                        }}
+                        className="line-clamp-2 min-w-0 break-words rounded text-left font-semibold hover:text-forest-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
                       >
                         {atleta.principal.nomeCompleto}
                       </button>
-                      <span className="relative z-10">
-                        <AlertaDados atleta={atleta} aoAbrir={() => setAberto(atleta)} tooltip={false} />
-                      </span>
+                      <AlertaDados atleta={atleta} aoAbrir={() => setAberto(atleta)} />
                     </div>
+                    <Medidas atleta={atleta} />
                     <MaisTentativas atleta={atleta} />
+                  </td>
+                  <td className="px-3 py-3">
+                    <SeloStatus status={atleta.status} />
+                  </td>
+                  <td className="truncate px-3 py-3">{atleta.principal.cidade}</td>
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums text-painel-suave">
+                    {diaDaInscricao(atleta.principal.criadoEm)}
+                  </td>
+                  <td className="py-3 pl-3 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                    {acoes(atleta)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <ul className="divide-y divide-painel-linha md:hidden">
+            {visiveis.map((atleta) => (
+              <li key={atleta.principal.id} className="relative flex items-center gap-2 py-3 pl-4 pr-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setAberto(atleta)}
+                      className="block min-w-0 truncate text-left font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-forest-500"
+                    >
+                      {atleta.principal.nomeCompleto}
+                    </button>
+                    <span className="relative z-10">
+                      <AlertaDados atleta={atleta} aoAbrir={() => setAberto(atleta)} tooltip={false} />
+                    </span>
                   </div>
-                  <SeloStatus status={atleta.status} />
+                  <Medidas atleta={atleta} />
+                  <MaisTentativas atleta={atleta} />
+                  <div className="mt-1.5">
+                    <SeloStatus status={atleta.status} />
+                  </div>
                 </div>
-                <p className="mt-2 text-sm tabular-nums text-slate-600">
-                  <Idade atleta={atleta} /> · {atleta.principal.alturaCm} cm ·{" "}
-                  {atleta.principal.pesoKg} kg
-                </p>
-                <p className="truncate text-sm text-slate-600">{atleta.principal.cidade}</p>
-                <div className="relative z-10 mt-3 flex justify-end">
-                  {acoes(atleta)}
-                </div>
+                <div className="relative z-10">{acoes(atleta)}</div>
               </li>
             ))}
           </ul>
         </>
       )}
+      </div>
 
       <PainelAtleta atleta={aberto} aoFechar={() => setAberto(null)} />
 
@@ -383,7 +330,7 @@ export function SeletivaAdminLista({
         aoFechar={() => setParaExcluir(null)}
       />
 
-      <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+      <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 min-[900px]:bottom-4">
         {toast && (
           <div className="pointer-events-auto flex max-w-md animate-fade-in items-center gap-4 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-lg">
             <span>{toast.mensagem}</span>
@@ -403,7 +350,7 @@ export function SeletivaAdminLista({
   );
 }
 
-function EstadoVazio({
+function SemResultado({
   busca,
   status,
   aoLimparBusca,
@@ -414,38 +361,37 @@ function EstadoVazio({
   aoLimparBusca: () => void;
   aoVerTodos: () => void;
 }) {
-  const botao =
-    "min-h-11 rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-forest-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500";
+  const rotulo = FILTROS.find((f) => f.valor === status)?.label;
   return (
-    <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
-      {busca ? (
+    <EstadoVazio
+      titulo={
+        busca ? (
+          <>Nenhum inscrito encontrado para &ldquo;{busca}&rdquo;.</>
+        ) : status === "todos" ? (
+          "Ninguém se inscreveu ainda."
+        ) : (
+          <>Ninguém em &ldquo;{rotulo}&rdquo;.</>
+        )
+      }
+      acoes={
         <>
-          <p className="font-medium text-ink">Nenhum atleta encontrado para &ldquo;{busca}&rdquo;.</p>
-          <p className="mt-1 text-sm text-slate-500">
-            Confira a grafia, tente só o primeiro nome ou os últimos dígitos do telefone.
-          </p>
+          {busca && (
+            <button type="button" onClick={aoLimparBusca} className={botaoSecundario}>
+              Limpar busca
+            </button>
+          )}
+          {status !== "todos" && (
+            <button type="button" onClick={aoVerTodos} className={botaoSecundario}>
+              Ver todos
+            </button>
+          )}
         </>
-      ) : (
-        <>
-          <p className="font-medium text-ink">
-            Nenhum atleta com status &ldquo;{FILTROS.find((f) => f.valor === status)?.label}&rdquo;.
-          </p>
-          <p className="mt-1 text-sm text-slate-500">Os outros status continuam disponíveis.</p>
-        </>
-      )}
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        {busca && (
-          <button type="button" onClick={aoLimparBusca} className={botao}>
-            Limpar busca
-          </button>
-        )}
-        {status !== "todos" && (
-          <button type="button" onClick={aoVerTodos} className={botao}>
-            Ver todos os status
-          </button>
-        )}
-      </div>
-    </div>
+      }
+    >
+      {busca
+        ? "Confira a grafia, tente só o primeiro nome ou os últimos dígitos do telefone."
+        : status === "todos" && "As inscrições aparecem aqui assim que chegam pelo site."}
+    </EstadoVazio>
   );
 }
 
@@ -464,16 +410,23 @@ function formatarNascimento(iso: string) {
 }
 
 function SeloStatus({ status }: { status: string }) {
-  const cores =
-    status === "pago"
-      ? "bg-pitch-50 text-forest-700"
-      : status === "recusado"
-        ? "bg-red-50 text-red-700"
-        : "bg-amber-50 text-amber-800";
   return (
-    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${cores}`}>
+    <Selo tom={status === "pago" ? "sucesso" : status === "recusado" ? "erro" : "alerta"}>
       {status === "pendente" ? "Aguardando" : (STATUS_LABELS[status] ?? status)}
-    </span>
+    </Selo>
+  );
+}
+
+const diaCurto = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+const diaDaInscricao = (iso: string) => diaCurto.format(new Date(iso));
+
+/** Linha de apoio da lista: "24 anos, 182 cm, 91 kg". */
+function Medidas({ atleta }: { atleta: AtletaSeletiva }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] tabular-nums text-painel-suave">
+      {atleta.idade} anos, {atleta.principal.alturaCm} cm, {atleta.principal.pesoKg} kg
+      {atleta.idade < 18 && <SeloMenor />}
+    </p>
   );
 }
 
@@ -481,23 +434,16 @@ function Idade({ atleta }: { atleta: AtletaSeletiva }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span className="whitespace-nowrap">{atleta.idade} anos</span>
-      {atleta.idade < 18 && (
-        <span className="rounded bg-sky-50 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sky-800">
-          Menor
-        </span>
-      )}
+      {atleta.idade < 18 && <SeloMenor />}
     </span>
   );
 }
 
-function IconeAlerta({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-      <path d="M12 9v4M12 17h.01" />
-    </svg>
-  );
-}
+const SeloMenor = () => (
+  <span className="rounded bg-sky-50 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sky-800">
+    Menor
+  </span>
+);
 
 // Ícone com tooltip que aparece no hover e também no foco do teclado; o clique
 // abre o painel, que lista os mesmos alertas em texto.
@@ -525,7 +471,7 @@ function AlertaDados({
         aria-describedby={tooltip ? id : undefined}
         className="-mx-1 -my-2.5 inline-flex h-11 w-11 items-center justify-center rounded text-amber-700 hover:text-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
       >
-        <IconeAlerta className="h-4 w-4" />
+        <Icone nome="alerta" className="h-4 w-4" />
       </button>
       {tooltip && (
         <span
@@ -544,18 +490,9 @@ function MaisTentativas({ atleta }: { atleta: AtletaSeletiva }) {
   const extras = atleta.tentativas.length - 1;
   if (extras < 1) return null;
   return (
-    <span className="mt-0.5 block text-xs text-slate-500">
+    <span className="mt-0.5 block text-xs text-painel-suave">
       +{extras} {extras === 1 ? "tentativa" : "tentativas"}
     </span>
-  );
-}
-
-function IconeWhatsApp({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
-      <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
-    </svg>
   );
 }
 
@@ -568,11 +505,9 @@ function BotaoWhatsApp({ atleta, comTexto = false }: { atleta: AtletaSeletiva; c
       target="_blank"
       rel="noopener noreferrer"
       aria-label={comTexto ? undefined : `Conversar com ${atleta.principal.nomeCompleto} no WhatsApp`}
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white text-sm font-medium text-forest-700 transition-colors hover:border-forest-400 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
-        comTexto ? "px-4" : ""
-      }`}
+      className={`${botaoVerde} ${comTexto ? "" : "w-11 !px-0"}`}
     >
-      <IconeWhatsApp className="h-5 w-5" />
+      <Icone nome="whatsapp" className="h-5 w-5" />
       {comTexto && "WhatsApp"}
     </a>
   );
@@ -594,8 +529,8 @@ function AcoesAtleta({
   return (
     <div className="inline-flex items-center gap-1">
       {!excluido && <BotaoWhatsApp atleta={atleta} />}
-      <MenuAcoes
-        nome={atleta.principal.nomeCompleto}
+      <MenuSuspenso
+        rotulo={`Mais ações para ${atleta.principal.nomeCompleto}`}
         itens={[
           { rotulo: "Ver detalhes", acao: aoVerDetalhes },
           ...(excluido
@@ -605,88 +540,6 @@ function AcoesAtleta({
               : []),
         ]}
       />
-    </div>
-  );
-}
-
-function MenuAcoes({
-  nome,
-  itens,
-}: {
-  nome: string;
-  itens: { rotulo: string; acao: () => void; perigo?: boolean }[];
-}) {
-  const [aberto, setAberto] = useState(false);
-  const raiz = useRef<HTMLDivElement>(null);
-  const gatilho = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!aberto) return;
-    raiz.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
-    function fora(e: MouseEvent) {
-      if (!raiz.current?.contains(e.target as Node)) setAberto(false);
-    }
-    document.addEventListener("mousedown", fora);
-    return () => document.removeEventListener("mousedown", fora);
-  }, [aberto]);
-
-  function teclado(e: React.KeyboardEvent) {
-    const itensMenu = [...(raiz.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
-    const atual = itensMenu.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      setAberto(false);
-      gatilho.current?.focus();
-    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const prox = (atual + (e.key === "ArrowDown" ? 1 : -1) + itensMenu.length) % itensMenu.length;
-      itensMenu[prox]?.focus();
-    } else if (e.key === "Tab") {
-      setAberto(false);
-    }
-  }
-
-  return (
-    <div ref={raiz} className="relative inline-block text-left" onKeyDown={teclado}>
-      <button
-        ref={gatilho}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={aberto}
-        aria-label={`Mais ações para ${nome}`}
-        onClick={() => setAberto((v) => !v)}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-          <circle cx="5" cy="12" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="19" cy="12" r="1.8" />
-        </svg>
-      </button>
-      {aberto && (
-        <div
-          role="menu"
-          aria-label={`Ações para ${nome}`}
-          className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
-        >
-          {itens.map((item) => (
-            <button
-              key={item.rotulo}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setAberto(false);
-                item.acao();
-              }}
-              className={`flex min-h-11 w-full items-center px-4 text-left text-sm focus-visible:bg-slate-100 focus-visible:outline-none ${
-                item.perigo ? "text-red-700 hover:bg-red-50" : "text-ink hover:bg-slate-50"
-              }`}
-            >
-              {item.rotulo}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -719,7 +572,7 @@ function PainelAtleta({
             {atleta.alertas.length > 0 && (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
                 <p className="flex items-center gap-2 font-semibold">
-                  <IconeAlerta className="h-4 w-4 shrink-0" />
+                  <Icone nome="alerta" className="h-4 w-4 shrink-0" />
                   Confira com o atleta
                 </p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-6">

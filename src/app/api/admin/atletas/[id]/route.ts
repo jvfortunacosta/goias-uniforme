@@ -1,0 +1,87 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { atletaSchema, errosPorCampo } from "@/lib/atletaSchema";
+import { registrarAcao } from "@/lib/adminLog";
+import { ehIdDeTeste, ErroAsaas, excluirCobranca, idAtual } from "@/lib/asaas";
+import { anotar, sincronizarCliente } from "@/lib/cobranca";
+import { paraData } from "@/lib/mensalidades";
+import { prisma } from "@/lib/prisma";
+import { comErrosTratados, erro, nomeDeQuemFez } from "@/lib/respostaCobranca";
+
+type Contexto = { params: Promise<{ id: string }> };
+
+export async function PUT(req: NextRequest, { params }: Contexto) {
+  const { id } = await params;
+  const dados = atletaSchema.safeParse(await req.json().catch(() => null));
+  if (!dados.success) return erro("Confira os campos marcados.", 400, { campos: errosPorCampo(dados.error) });
+
+  return comErrosTratados(async () => {
+    const { dataNascimento, ...resto } = dados.data;
+    const [atual, plano, repetido] = await Promise.all([
+      prisma.atleta.findUnique({ where: { id } }),
+      prisma.planoMensalidade.findUnique({ where: { id: resto.planoId } }),
+      resto.cpf ? prisma.atleta.findFirst({ where: { cpf: resto.cpf, id: { not: id } } }) : null,
+    ]);
+    if (!atual) return erro("Atleta não encontrado.", 404);
+    if (!plano) return erro("Confira os campos marcados.", 400, { campos: { planoId: "Escolha a categoria." } });
+    if (repetido) {
+      return erro("Confira os campos marcados.", 409, { campos: { cpf: `Este CPF já é de ${repetido.nome}.` } });
+    }
+    const atleta = await prisma.atleta.update({
+      where: { id },
+      data: { ...resto, dataNascimento: dataNascimento ? paraData(dataNascimento) : null },
+    });
+    await anotar({ atletaId: id, tipo: "cadastro", descricao: "Cadastro atualizado", autor: await nomeDeQuemFez() });
+    await registrarAcao("atleta.editar", `Alterou o cadastro do atleta ${atleta.nome}`);
+
+    // O cadastro já está salvo: se o Asaas falhar, só avisa.
+    let aviso: string | undefined;
+    try {
+      await sincronizarCliente(atleta);
+    } catch (e) {
+      aviso = e instanceof ErroAsaas ? e.message : "Os dados não chegaram ao Asaas. Salve de novo mais tarde.";
+    }
+    return NextResponse.json({ id, aviso });
+  });
+}
+
+/** Liga ou desliga a cobrança do atleta. O histórico fica guardado. */
+export async function PATCH(req: NextRequest, { params }: Contexto) {
+  const { id } = await params;
+  const dados = z.object({ ativo: z.boolean() }).safeParse(await req.json().catch(() => null));
+  if (!dados.success) return erro("Dados inválidos.");
+  return comErrosTratados(async () => {
+    const atual = await prisma.atleta.findUnique({ where: { id } });
+    if (!atual) return erro("Atleta não encontrado.", 404);
+    await prisma.atleta.update({ where: { id }, data: dados.data });
+    const acao = dados.data.ativo ? "Reativado" : "Desativado";
+    await anotar({ atletaId: id, tipo: "cadastro", descricao: acao, autor: await nomeDeQuemFez() });
+    await registrarAcao("atleta.situacao", `${acao}: atleta ${atual.nome}`);
+    return NextResponse.json({ ok: true });
+  });
+}
+
+/** Apaga um cadastro feito por engano. Quem já pagou algum mês só pode ser desativado. */
+export async function DELETE(_req: NextRequest, { params }: Contexto) {
+  const { id } = await params;
+  return comErrosTratados(async () => {
+    const atleta = await prisma.atleta.findUnique({ where: { id }, include: { mensalidades: true } });
+    if (!atleta) return erro("Atleta não encontrado.", 404);
+    const pagouDeVerdade = atleta.mensalidades.some((m) => m.status === "paga" && !ehIdDeTeste(m.asaasCobrancaId));
+    if (pagouDeVerdade) {
+      return erro("Este atleta já tem pagamento registrado, então o cadastro não pode ser apagado. Use Desativar.", 409);
+    }
+    // Os links de pagamento param de valer antes de o cadastro sumir.
+    for (const m of atleta.mensalidades) {
+      const cobranca = idAtual(m.asaasCobrancaId);
+      if (cobranca && m.status === "aberta") await excluirCobranca(cobranca);
+    }
+    await prisma.$transaction([
+      prisma.historicoAtleta.deleteMany({ where: { atletaId: id } }),
+      prisma.mensalidade.deleteMany({ where: { atletaId: id } }),
+      prisma.atleta.delete({ where: { id } }),
+    ]);
+    await registrarAcao("atleta.excluir", `Apagou o cadastro do atleta ${atleta.nome}`);
+    return NextResponse.json({ ok: true });
+  });
+}

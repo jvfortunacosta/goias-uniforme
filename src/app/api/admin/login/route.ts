@@ -4,7 +4,6 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { signAdminToken, ADMIN_COOKIE } from "@/lib/auth";
 import { limitarPorIp } from "@/lib/rateLimit";
-import { primeiraSecaoPermitida } from "@/lib/adminAcesso";
 import { HASH_SEM_USUARIO, MENSAGEM_LOGIN_FALHOU } from "@/lib/loginSeguro";
 
 const bodySchema = z.object({
@@ -73,7 +72,7 @@ export async function POST(req: NextRequest) {
 
   const res = NextResponse.json({
     ok: true,
-    redirectPara: primeiraSecaoPermitida(usuario.isMaster, usuario.permissoes),
+    redirectPara: "/admin",
   });
   res.cookies.set(ADMIN_COOKIE, token, {
     httpOnly: true,

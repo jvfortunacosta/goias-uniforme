@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { JogoAdminForm } from "@/components/JogoAdminForm";
 import { toDatetimeLocalValue } from "@/lib/format";
+import { CabecalhoPagina } from "@/components/AdminUi";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,7 @@ export default async function EditarJogoPage({
 
   return (
     <div>
-      <h1 className="mb-6 font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-        Editar jogo
-      </h1>
+      <CabecalhoPagina titulo="Editar jogo" voltar={{ href: "/admin/agenda", rotulo: "Agenda" }} />
       <JogoAdminForm
         jogoInicial={{
           id: jogo.id,

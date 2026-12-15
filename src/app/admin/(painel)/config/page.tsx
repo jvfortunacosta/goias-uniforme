@@ -1,4 +1,5 @@
 import { getConfiguracaoLoja } from "@/lib/loja";
+import { CabecalhoPagina } from "@/components/AdminUi";
 import { JanelaAberturaControle } from "@/components/JanelaAberturaControle";
 
 export const dynamic = "force-dynamic";
@@ -7,9 +8,7 @@ export default async function ConfigLojaPage() {
   const config = await getConfiguracaoLoja();
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-6 min-w-0 break-words font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-        Configuração da loja
-      </h1>
+      <CabecalhoPagina titulo="Abrir e fechar vendas" />
       <JanelaAberturaControle
         tipo="loja"
         aberta={config.vendasAbertas}

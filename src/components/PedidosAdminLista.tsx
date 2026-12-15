@@ -20,7 +20,17 @@ import {
   type PedidoSerializado,
   type StatusOperacional,
 } from "@/lib/pedidosAgrupados";
-import { ChipsFiltro, Selo } from "@/components/ChipsFiltro";
+import {
+  AbasFiltro,
+  botaoPrimario,
+  botaoSecundario,
+  CampoBusca,
+  campoTexto as campo,
+  cartao,
+  EstadoVazio,
+  Selo,
+} from "@/components/AdminUi";
+import { Icone } from "@/components/Icone";
 import { ItemPainel, PainelLateral, SecaoPainel } from "@/components/PainelLateral";
 
 type Aba = Etapa | "todos" | "arquivados";
@@ -44,14 +54,15 @@ const dataHoraCurta = new Intl.DateTimeFormat("pt-BR", {
   timeStyle: "short",
   timeZone: "America/Sao_Paulo",
 });
+// Na lista o ano só atrapalha; a data completa fica no detalhe do pedido.
+const diaHora = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
 const formatarDataHora = (iso: string) => dataHoraCurta.format(new Date(iso));
-
-const botaoPrimario =
-  "inline-flex min-h-11 items-center justify-center rounded-md bg-forest-700 px-4 text-sm font-semibold text-white hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-const botaoSecundario =
-  "inline-flex min-h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-forest-700 hover:border-forest-400 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 disabled:cursor-not-allowed disabled:opacity-50";
-const campo =
-  "min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20";
 
 function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -95,15 +106,6 @@ function tomDaCompra(compra: CompraAgrupada) {
 
 function SeloCompra({ compra }: { compra: CompraAgrupada }) {
   return <Selo tom={tomDaCompra(compra)}>{compra.arquivada ? "Arquivado" : rotuloEtapa(compra)}</Selo>;
-}
-
-function IconeAlerta({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-      <path d="M12 9v4M12 17h.01" />
-    </svg>
-  );
 }
 
 /** Aviso de conferência enquanto o pedido ainda não foi produzido. */
@@ -153,6 +155,7 @@ export function PedidosAdminLista({
   const [produto, setProduto] = useState("");
   const [tamanho, setTamanho] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("antigos");
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [selecionados, setSelecionados] = useState<Set<string>>(() => new Set());
   const [movendo, setMovendo] = useState(false);
   const [avisoLote, setAvisoLote] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
@@ -236,6 +239,9 @@ export function PedidosAdminLista({
   const marcadas = selecionaveis.filter((c) => selecionados.has(c.principal.id));
   const todasMarcadas = selecionaveis.length > 0 && marcadas.length === selecionaveis.length;
   const filtrosAtivos = Boolean(busca || produto || tamanho);
+  const filtrosEscolhidos = [produto, tamanho, ordem !== "antigos"].filter(Boolean).length;
+  // Numa aba de etapa todas as linhas têm a mesma, então a coluna só repetiria.
+  const mostrarEtapa = aba === "todos" || aba === "arquivados" || aba === "cancelado" || aba === "entregue";
 
   function alternarSelecao(id: string) {
     setSelecionados((atual) => {
@@ -287,7 +293,8 @@ export function PedidosAdminLista({
 
   return (
     <div>
-      <ChipsFiltro
+      <div className={cartao}>
+      <AbasFiltro
         rotulo="Etapa do pedido"
         valor={aba}
         aoMudar={trocarAba}
@@ -296,51 +303,59 @@ export function PedidosAdminLista({
         )}
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-        <div className="sm:col-span-2 lg:col-span-1">
-          <label htmlFor="busca-pedidos" className="mb-1 block text-sm font-medium text-ink">
-            Buscar pedido
-          </label>
-          <input
-            id="busca-pedidos"
-            type="search"
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="Cliente, e-mail, telefone, CPF ou número"
-            className={campo}
+      <div className="border-b border-painel-linha px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap gap-2.5">
+          <CampoBusca
+            rotulo="Buscar pedido"
+            exemplo="Buscar por cliente, telefone, CPF ou número"
+            valor={texto}
+            aoMudar={setTexto}
           />
+          <button
+            type="button"
+            onClick={() => setFiltrosAbertos((v) => !v)}
+            aria-expanded={filtrosAbertos}
+            aria-controls="filtros-pedidos"
+            className={botaoSecundario}
+          >
+            <Icone nome="filtro" className="h-[18px] w-[18px]" />
+            Filtrar
+            {filtrosEscolhidos > 0 && (
+              <span className="rounded-full bg-forest-500 px-1.5 text-xs font-semibold leading-5 text-white">
+                {filtrosEscolhidos}
+              </span>
+            )}
+          </button>
         </div>
-        <div>
-          <label htmlFor="filtro-produto" className="mb-1 block text-sm font-medium text-ink">
-            Produto
-          </label>
-          <select id="filtro-produto" value={produto} onChange={(e) => setProduto(e.target.value)} className={campo}>
-            <option value="">Todos</option>
-            {opcoesProduto.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="filtro-tamanho" className="mb-1 block text-sm font-medium text-ink">
-            Tamanho
-          </label>
-          <select id="filtro-tamanho" value={tamanho} onChange={(e) => setTamanho(e.target.value)} className={campo}>
-            <option value="">Todos</option>
-            {opcoesTamanho.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="ordem-pedidos" className="mb-1 block text-sm font-medium text-ink">
-            Ordem
-          </label>
-          <select id="ordem-pedidos" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className={campo}>
-            <option value="antigos">Mais antigos primeiro</option>
-            <option value="recentes">Mais recentes primeiro</option>
-          </select>
-        </div>
+        {filtrosAbertos && (
+          <div id="filtros-pedidos" className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="block text-sm font-medium">
+              <span className="mb-1 block">Produto</span>
+              <select value={produto} onChange={(e) => setProduto(e.target.value)} className={campo}>
+                <option value="">Todos</option>
+                {opcoesProduto.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium">
+              <span className="mb-1 block">Tamanho</span>
+              <select value={tamanho} onChange={(e) => setTamanho(e.target.value)} className={campo}>
+                <option value="">Todos</option>
+                {opcoesTamanho.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium">
+              <span className="mb-1 block">Ordem</span>
+              <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className={campo}>
+                <option value="antigos">Mais antigos primeiro</option>
+                <option value="recentes">Mais recentes primeiro</option>
+              </select>
+            </label>
+          </div>
+        )}
       </div>
 
       <p className="sr-only" role="status" aria-atomic="true">
@@ -348,44 +363,43 @@ export function PedidosAdminLista({
       </p>
 
       {visiveis.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
-          <p className="font-medium text-ink">
-            {filtrosAtivos ? "Nenhum pedido com esses filtros nesta etapa." : "Nenhum pedido nesta etapa."}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            {filtrosAtivos && contagem.todos > 0
-              ? `Há ${contagem.todos} em outras etapas: veja os números nas abas acima.`
-              : "As outras etapas continuam nas abas acima."}
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {filtrosAtivos && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTexto("");
-                  setBusca("");
-                  setProduto("");
-                  setTamanho("");
-                }}
-                className={botaoSecundario}
-              >
-                Limpar filtros
-              </button>
-            )}
-            {aba !== "todos" && (
-              <button type="button" onClick={() => trocarAba("todos")} className={botaoSecundario}>
-                Ver todos
-              </button>
-            )}
-          </div>
-        </div>
+        <EstadoVazio
+          titulo={filtrosAtivos ? "Nenhum pedido com esses filtros nesta etapa." : "Nenhum pedido nesta etapa."}
+          acoes={
+            <>
+              {filtrosAtivos && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTexto("");
+                    setBusca("");
+                    setProduto("");
+                    setTamanho("");
+                  }}
+                  className={botaoSecundario}
+                >
+                  Limpar filtros
+                </button>
+              )}
+              {aba !== "todos" && (
+                <button type="button" onClick={() => trocarAba("todos")} className={botaoSecundario}>
+                  Ver todos
+                </button>
+              )}
+            </>
+          }
+        >
+          {filtrosAtivos && contagem.todos > 0
+            ? `Há ${contagem.todos} em outras etapas: veja os números nas abas acima.`
+            : "As outras etapas continuam nas abas acima."}
+        </EstadoVazio>
       ) : (
         <>
-          <div className="hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:block">
-            <table className="w-full table-fixed text-sm">
+          <div className="hidden md:block">
+            <table className="w-full table-fixed text-[15px]">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
-                  <th scope="col" className="w-12 px-2 py-1">
+                <tr className="border-b border-painel-linha bg-painel-fundo/60 text-left text-[13px] text-painel-suave">
+                  <th scope="col" className="w-14 py-1 pl-3 pr-0">
                     {selecionaveis.length > 0 && (
                       <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
                         <input
@@ -398,14 +412,14 @@ export function PedidosAdminLista({
                       </label>
                     )}
                   </th>
-                  <th scope="col" className="w-32 px-3 py-3">Pedido</th>
-                  <th scope="col" className="w-[22%] px-3 py-3">Cliente</th>
-                  <th scope="col" className="px-3 py-3">Itens</th>
-                  <th scope="col" className="w-28 px-3 py-3 text-right">Total</th>
-                  <th scope="col" className="w-44 px-3 py-3">Etapa</th>
+                  <th scope="col" className="w-32 px-3 py-2.5 font-semibold">Pedido</th>
+                  <th scope="col" className="w-[24%] px-3 py-2.5 font-semibold">Cliente</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">Itens</th>
+                  <th scope="col" className="w-32 py-2.5 pl-3 pr-5 text-right font-semibold">Total</th>
+                  {mostrarEtapa && <th scope="col" className="w-44 px-3 py-2.5 font-semibold">Etapa</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#e9edea]">
                 {visiveis.map((compra) => {
                   const p = compra.principal;
                   const selecionavel = compra.status === "pago" && !compra.arquivada;
@@ -414,9 +428,9 @@ export function PedidosAdminLista({
                     <tr
                       key={p.id}
                       onClick={() => setAberta(compra)}
-                      className={`cursor-pointer align-top transition-colors hover:bg-slate-50 ${marcada ? "bg-forest-50/60" : ""}`}
+                      className={`cursor-pointer align-top transition-colors hover:bg-painel-fundo/70 ${marcada ? "bg-painel-realce/50" : ""}`}
                     >
-                      <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-1 pl-3 pr-0" onClick={(e) => e.stopPropagation()}>
                         {selecionavel && (
                           <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
                             <input
@@ -431,7 +445,7 @@ export function PedidosAdminLista({
                       </td>
                       <td className="px-3 py-3 tabular-nums">
                         <span className="font-semibold text-ink">{numeroPedido(p.numero)}</span>
-                        <span className="block text-xs text-slate-500">{formatarDataHora(p.dataCriacao)}</span>
+                        <span className="block whitespace-nowrap text-[13px] text-painel-suave">{diaHora.format(new Date(p.dataCriacao))}</span>
                       </td>
                       <td className="px-3 py-3">
                         <button
@@ -444,7 +458,7 @@ export function PedidosAdminLista({
                         >
                           {nomeExibicao(p.clienteNome)}
                         </button>
-                        <span className="block truncate text-xs text-slate-500">
+                        <span className="block truncate text-xs text-painel-suave">
                           {p.enderecoCidade}/{p.enderecoEstado}
                         </span>
                       </td>
@@ -452,16 +466,18 @@ export function PedidosAdminLista({
                         <ListaItens itens={p.itens} />
                         {precisaConferir(compra) && (
                           <span className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-800">
-                            <IconeAlerta className="h-3.5 w-3.5" /> Conferir itens com o cliente
+                            <Icone nome="alerta" className="h-3.5 w-3.5" /> Conferir itens com o cliente
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-right font-medium tabular-nums text-ink">
+                      <td className="py-3 pl-3 pr-5 text-right font-semibold tabular-nums">
                         {formatCents(p.valorTotalCents)}
                       </td>
-                      <td className="px-3 py-3">
-                        <SeloCompra compra={compra} />
-                      </td>
+                      {mostrarEtapa && (
+                        <td className="px-3 py-3">
+                          <SeloCompra compra={compra} />
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -469,10 +485,10 @@ export function PedidosAdminLista({
             </table>
           </div>
 
-          <ul className="space-y-3 lg:hidden">
+          <ul className="divide-y divide-painel-linha md:hidden">
             {selecionaveis.length > 0 && (
-              <li>
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+              <li className="px-5">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm text-painel-suave">
                   <input
                     type="checkbox"
                     checked={todasMarcadas}
@@ -490,7 +506,7 @@ export function PedidosAdminLista({
               return (
                 <li
                   key={p.id}
-                  className={`relative flex gap-2 rounded-lg border bg-white p-4 ${selecionavel ? "pl-2" : ""} ${marcada ? "border-forest-500" : "border-slate-200"}`}
+                  className={`relative flex gap-1 py-3.5 pr-4 ${selecionavel ? "pl-2" : "pl-4"} ${marcada ? "bg-painel-realce/50" : ""}`}
                 >
                   {selecionavel && (
                     <label className="relative z-10 -mt-2.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
@@ -508,28 +524,30 @@ export function PedidosAdminLista({
                       <button
                         type="button"
                         onClick={() => setAberta(compra)}
-                        className="min-w-0 truncate text-left font-medium text-ink after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-forest-500"
+                        className="min-w-0 truncate text-left font-medium text-ink after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-forest-500"
                       >
                         {nomeExibicao(p.clienteNome)}
                       </button>
-                      <div className="shrink-0">
-                        <SeloCompra compra={compra} />
-                      </div>
+                      {mostrarEtapa && (
+                        <div className="shrink-0">
+                          <SeloCompra compra={compra} />
+                        </div>
+                      )}
                     </div>
                     <div className="mt-1 text-sm">
                       <ListaItens itens={p.itens} />
                     </div>
                     {precisaConferir(compra) && (
                       <p className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-800">
-                        <IconeAlerta className="h-3.5 w-3.5" /> Conferir itens com o cliente
+                        <Icone nome="alerta" className="h-3.5 w-3.5" /> Conferir itens com o cliente
                       </p>
                     )}
                     <p className="mt-1 flex justify-between text-sm tabular-nums text-slate-600">
                       <span>
                         <span className="font-semibold text-ink">{numeroPedido(p.numero)}</span> ·{" "}
-                        {formatarDataHora(p.dataCriacao)}
+                        {diaHora.format(new Date(p.dataCriacao))}
                       </span>
-                      <span className="font-medium text-ink">{formatCents(p.valorTotalCents)}</span>
+                      <span className="font-semibold text-painel-tinta">{formatCents(p.valorTotalCents)}</span>
                     </p>
                   </div>
                 </li>
@@ -538,9 +556,10 @@ export function PedidosAdminLista({
           </ul>
         </>
       )}
+      </div>
 
       {(marcadas.length > 0 || avisoLote) && (
-        <div className="sticky bottom-4 z-20 mt-4 rounded-xl border border-forest-200 bg-white p-3 shadow-lg">
+        <div className="sticky bottom-20 z-10 mt-4 rounded-xl border border-forest-200 bg-white p-3 shadow-lg min-[900px]:bottom-4">
           {marcadas.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="mr-1 text-sm font-medium text-ink">
@@ -639,7 +658,7 @@ function PainelPedido({ compra, aoFechar }: { compra: CompraAgrupada | null; aoF
           <>
             <SeloCompra compra={compra} />
             <span className="font-medium text-ink">{formatCents(p.valorTotalCents)}</span>
-            <span className="text-xs text-slate-500">código do cliente #{codigoPedido(p.id)}</span>
+            <span className="text-xs text-painel-suave">código do cliente #{codigoPedido(p.id)}</span>
           </>
         )
       }
@@ -656,7 +675,7 @@ function PainelPedido({ compra, aoFechar }: { compra: CompraAgrupada | null; aoF
           {compra.divergentes.length > 0 && !compra.arquivada && (
             <div role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
               <p className="flex items-center gap-2 font-semibold">
-                <IconeAlerta /> Confira com o cliente antes de produzir
+                <Icone nome="alerta" className="h-4 w-4" /> Confira com o cliente antes de produzir
               </p>
               <p className="mt-1">
                 Pouco antes de pagar, ele fez {compra.divergentes.length === 1 ? "uma tentativa" : "tentativas"} com
@@ -702,20 +721,20 @@ function PainelPedido({ compra, aoFechar }: { compra: CompraAgrupada | null; aoF
                     {nome || numero ? (
                       <dl className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-1 rounded-md bg-forest-50 px-3 py-2">
                         <div>
-                          <dt className="text-xs font-medium uppercase tracking-wide text-forest-700">Nome</dt>
-                          <dd className={nome ? "font-display text-2xl leading-tight tracking-wide text-forest-800" : "font-medium text-amber-800"}>
+                          <dt className="text-xs font-medium text-forest-700">Nome</dt>
+                          <dd className={nome ? "text-xl font-bold leading-tight text-forest-800" : "font-medium text-amber-800"}>
                             {nome || "Falta o nome"}
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-xs font-medium uppercase tracking-wide text-forest-700">Número</dt>
-                          <dd className={numero ? "font-display text-2xl leading-tight tabular-nums text-forest-800" : "font-medium text-amber-800"}>
+                          <dt className="text-xs font-medium text-forest-700">Número</dt>
+                          <dd className={numero ? "text-xl font-bold leading-tight tabular-nums text-forest-800" : "font-medium text-amber-800"}>
                             {numero || "Falta o número"}
                           </dd>
                         </div>
                       </dl>
                     ) : (
-                      <p className="mt-1 text-xs text-slate-500">Sem personalização</p>
+                      <p className="mt-1 text-xs text-painel-suave">Sem personalização</p>
                     )}
                   </li>
                 );
@@ -726,7 +745,7 @@ function PainelPedido({ compra, aoFechar }: { compra: CompraAgrupada | null; aoF
           <SecaoPainel titulo="Entrega">
             <ItemPainel rotulo="Envio">
               {p.freteServico ?? "Não informado"}
-              {p.fretePrazoDias ? <span className="block text-xs text-slate-500">{p.fretePrazoDias} dias úteis</span> : null}
+              {p.fretePrazoDias ? <span className="block text-xs text-painel-suave">{p.fretePrazoDias} dias úteis</span> : null}
             </ItemPainel>
             <ItemPainel rotulo="Endereço">
               {p.enderecoLogradouro}, {p.enderecoNumero}

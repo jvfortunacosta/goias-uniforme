@@ -14,10 +14,11 @@ export const TAMANHOS_FEMININO = ["PPF", "PF", "MF", "GF", "GGF", "XGF"] as cons
 export const ORDEM_TAMANHOS = [...TAMANHOS_MASCULINO, ...TAMANHOS_FEMININO] as const;
 
 export const SECOES_ADMIN = [
+  { chave: "mensalidades", label: "Mensalidades e atletas" },
   { chave: "pedidos", label: "Pedidos" },
   { chave: "produtos", label: "Produtos" },
   { chave: "producao", label: "Resumo de produção" },
-  { chave: "config", label: "Configuração da loja" },
+  { chave: "config", label: "Abrir e fechar vendas" },
   { chave: "seletiva", label: "Seletiva" },
   { chave: "noticias", label: "Notícias" },
   { chave: "videos", label: "Vídeos" },
@@ -48,7 +49,8 @@ export function rotuloCategoria(valor: string) {
 
 // Seções do admin agrupadas como no menu (usado nas permissões de usuário).
 export const GRUPOS_SECOES_ADMIN = [
+  { titulo: "Equipe", chaves: ["mensalidades"] },
   { titulo: "Loja", chaves: ["pedidos", "produtos", "producao", "config"] },
   { titulo: "Seletiva", chaves: ["seletiva"] },
-  { titulo: "Conteúdo", chaves: ["noticias", "videos", "agenda"] },
+  { titulo: "Site", chaves: ["noticias", "videos", "agenda"] },
 ] as const;

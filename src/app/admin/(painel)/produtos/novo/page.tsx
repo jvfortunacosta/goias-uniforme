@@ -1,11 +1,10 @@
 import { ProdutoAdminForm } from "@/components/ProdutoAdminForm";
+import { CabecalhoPagina } from "@/components/AdminUi";
 
 export default function NovoProdutoPage() {
   return (
     <div>
-      <h1 className="mb-6 font-heading text-2xl font-bold uppercase tracking-wide text-forest-800">
-        Novo produto
-      </h1>
+      <CabecalhoPagina titulo="Novo produto" voltar={{ href: "/admin/produtos", rotulo: "Produtos" }} />
       <ProdutoAdminForm />
     </div>
   );
