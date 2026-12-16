@@ -5,8 +5,12 @@ import { anotar } from "@/lib/cobranca";
 import { paraData } from "@/lib/mensalidades";
 import { prisma } from "@/lib/prisma";
 import { comErrosTratados, erro, nomeDeQuemFez } from "@/lib/respostaCobranca";
+import { barrarApi } from "@/lib/sessao";
 
 export async function POST(req: NextRequest) {
+  const negado = await barrarApi("atletas");
+  if (negado) return negado;
+
   const dados = atletaSchema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Confira os campos marcados.", 400, { campos: errosPorCampo(dados.error) });
 

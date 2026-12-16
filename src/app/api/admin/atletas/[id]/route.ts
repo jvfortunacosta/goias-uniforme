@@ -7,10 +7,14 @@ import { anotar, sincronizarCliente } from "@/lib/cobranca";
 import { paraData } from "@/lib/mensalidades";
 import { prisma } from "@/lib/prisma";
 import { comErrosTratados, erro, nomeDeQuemFez } from "@/lib/respostaCobranca";
+import { barrarApi } from "@/lib/sessao";
 
 type Contexto = { params: Promise<{ id: string }> };
 
 export async function PUT(req: NextRequest, { params }: Contexto) {
+  const negado = await barrarApi("atletas");
+  if (negado) return negado;
+
   const { id } = await params;
   const dados = atletaSchema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Confira os campos marcados.", 400, { campos: errosPorCampo(dados.error) });
@@ -47,6 +51,9 @@ export async function PUT(req: NextRequest, { params }: Contexto) {
 
 /** Liga ou desliga a cobrança do atleta. O histórico fica guardado. */
 export async function PATCH(req: NextRequest, { params }: Contexto) {
+  const negado = await barrarApi("atletas");
+  if (negado) return negado;
+
   const { id } = await params;
   const dados = z.object({ ativo: z.boolean() }).safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Dados inválidos.");
@@ -63,6 +70,9 @@ export async function PATCH(req: NextRequest, { params }: Contexto) {
 
 /** Apaga um cadastro feito por engano. Quem já pagou algum mês só pode ser desativado. */
 export async function DELETE(_req: NextRequest, { params }: Contexto) {
+  const negado = await barrarApi("atletas");
+  if (negado) return negado;
+
   const { id } = await params;
   return comErrosTratados(async () => {
     const atleta = await prisma.atleta.findUnique({ where: { id }, include: { mensalidades: true } });

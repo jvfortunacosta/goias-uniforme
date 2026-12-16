@@ -8,6 +8,7 @@ import {
   rotuloPagamento,
   type StatusOperacional,
 } from "@/lib/pedidosAgrupados";
+import { barrarApi } from "@/lib/sessao";
 
 const STATUS_VALIDOS = [
   "aguardando_pagamento",
@@ -15,9 +16,13 @@ const STATUS_VALIDOS = [
   "processando",
   "pago",
   "recusado",
+  "estornado",
 ];
 
 export async function GET(req: NextRequest) {
+  const negado = await barrarApi("pedidos");
+  if (negado) return negado;
+
   const status = req.nextUrl.searchParams.get("status");
   const filtro = status && STATUS_VALIDOS.includes(status) ? status : undefined;
 

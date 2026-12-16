@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { registrarAcao } from "@/lib/adminLog";
 import { numeroPedido, ROTULO_OPERACIONAL, STATUS_OPERACIONAL } from "@/lib/pedidosAgrupados";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,9 @@ const bodySchema = z.object({
 
 // Andamento da produção/entrega. Só vale pra pedido pago e não arquivado.
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const negado = await barrarApi("pedidos");
+  if (negado) return negado;
+
   const { id } = await params;
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

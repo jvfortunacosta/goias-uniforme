@@ -3,6 +3,7 @@ import { MensalidadesConfigForm } from "@/components/MensalidadesConfigForm";
 import { modoAsaas, type ModoAsaas } from "@/lib/asaas";
 import { getConfiguracaoMensalidade } from "@/lib/cobranca";
 import { prisma } from "@/lib/prisma";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ const ASAAS: Record<ModoAsaas, { rotulo: string; tom: "sucesso" | "alerta" | "ne
 };
 
 export default async function ConfigMensalidadesPage() {
+  await exigirPagina("mensalidades");
   const [config, planos] = await Promise.all([
     getConfiguracaoMensalidade(),
     prisma.planoMensalidade.findMany({

@@ -2,14 +2,14 @@ import { NextRequest } from "next/server";
 
 const janelas = new Map<string, number[]>();
 
-function clientIp(req: NextRequest): string {
+export function clientIp(req: NextRequest): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconhecido";
 }
 
 /**
- * Limitador em memória por IP. Não é perfeito em ambiente serverless (cada
- * instância fria começa do zero), mas já eleva bastante o custo de um ataque
- * automatizado de força bruta/enumeração sem precisar de infraestrutura extra.
+ * Limitador em memória por IP, pras consultas leves (status e busca de pedido):
+ * cada cópia do site conta a sua parte. Onde o limite precisa valer de verdade
+ * (login, compra, inscrição, cartão), use src/lib/limites.ts, que conta no banco.
  */
 export function limitarPorIp(
   req: NextRequest,

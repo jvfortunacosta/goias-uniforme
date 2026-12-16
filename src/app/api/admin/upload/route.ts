@@ -1,19 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { uploadToR2 } from "@/lib/r2";
-import { getAdminSession } from "@/lib/auth";
-import { podeAcessarSegmento } from "@/lib/adminAcesso";
 import { detectarTipoImagem, EXTENSAO_POR_TIPO } from "@/lib/imagem";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 const TAMANHO_MAXIMO_BYTES = 8 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
-  // Segunda barreira além do middleware: só Produtos, Notícias ou master.
-  const sessao = await getAdminSession();
-  if (!sessao || !podeAcessarSegmento("upload", sessao.isMaster, sessao.permissoes)) {
-    return NextResponse.json({ error: "Você não tem acesso ao envio de imagens." }, { status: 403 });
-  }
+  const negado = await barrarApi("upload");
+  if (negado) return negado;
 
   if (
     !process.env.R2_ACCOUNT_ID ||

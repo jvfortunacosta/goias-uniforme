@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ErroAsaas } from "./asaas";
 import { ErroCobranca } from "./cobranca";
-import { getAdminSession } from "./auth";
+import { getAdminSession } from "./sessao";
 
 export const erro = (mensagem: string, status = 400, extra: object = {}) =>
   NextResponse.json({ error: mensagem, ...extra }, { status });

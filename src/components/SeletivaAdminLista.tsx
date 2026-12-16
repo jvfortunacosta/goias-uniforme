@@ -31,6 +31,7 @@ const STATUS_LABELS: Record<string, string> = {
   pendente: "Aguardando pagamento",
   pago: "Pago",
   recusado: "Recusado",
+  estornado: "Estornado",
 };
 
 const ORDENS = {
@@ -51,6 +52,7 @@ const FILTROS: { valor: FiltroStatus; label: string }[] = [
   { valor: "pago", label: "Pagos" },
   { valor: "pendente", label: "Aguardando" },
   { valor: "recusado", label: "Recusados" },
+  { valor: "estornado", label: "Estornados" },
   { valor: "excluidos", label: "Excluídos" },
 ];
 
@@ -147,6 +149,7 @@ export function SeletivaAdminLista({
       pago: atletas.filter((a) => a.status === "pago").length,
       pendente: atletas.filter((a) => a.status === "pendente").length,
       recusado: atletas.filter((a) => a.status === "recusado").length,
+      estornado: atletas.filter((a) => a.status === "estornado").length,
       excluidos: excluidos.length,
     }),
     [atletas, excluidos]
@@ -192,7 +195,8 @@ export function SeletivaAdminLista({
         valor={status}
         aoMudar={setStatus}
         opcoes={FILTROS.filter(
-          (f) => (f.valor !== "excluidos" && f.valor !== "recusado") || contagem[f.valor] > 0 || status === f.valor
+          (f) =>
+            !["excluidos", "recusado", "estornado"].includes(f.valor) || contagem[f.valor] > 0 || status === f.valor
         ).map((f) => ({ ...f, total: contagem[f.valor] }))}
       />
       <div className="flex flex-wrap gap-2.5 border-b border-painel-linha px-4 py-3.5 sm:px-5">
@@ -411,7 +415,7 @@ function formatarNascimento(iso: string) {
 
 function SeloStatus({ status }: { status: string }) {
   return (
-    <Selo tom={status === "pago" ? "sucesso" : status === "recusado" ? "erro" : "alerta"}>
+    <Selo tom={status === "pago" ? "sucesso" : status === "pendente" ? "alerta" : "erro"}>
       {status === "pendente" ? "Aguardando" : (STATUS_LABELS[status] ?? status)}
     </Selo>
   );

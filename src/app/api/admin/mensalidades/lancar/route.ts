@@ -4,6 +4,7 @@ import { registrarAcao } from "@/lib/adminLog";
 import { anotar, lancarMes } from "@/lib/cobranca";
 import { competenciaDoDia, competenciaValida, hojeEmBrasilia, maiuscula, mesEAno, somarMeses } from "@/lib/mensalidades";
 import { comErrosTratados, erro, nomeDeQuemFez } from "@/lib/respostaCobranca";
+import { barrarApi } from "@/lib/sessao";
 
 const schema = z.object({
   competencia: z.string().refine(competenciaValida),
@@ -12,6 +13,9 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const negado = await barrarApi("mensalidades");
+  if (negado) return negado;
+
   const dados = schema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Dados inválidos.");
   const { competencia, atletaId } = dados.data;

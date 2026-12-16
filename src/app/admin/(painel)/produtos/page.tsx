@@ -4,10 +4,12 @@ import { formatCents } from "@/lib/format";
 import { rotuloCategoria } from "@/lib/constants";
 import { promocaoDoProduto } from "@/lib/promocao";
 import { botaoPrimario, CabecalhoPagina, Selo } from "@/components/AdminUi";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminProdutosPage() {
+  await exigirPagina("produtos");
   const [produtos, vendidos] = await Promise.all([
     prisma.produto.findMany({ orderBy: { id: "asc" } }),
     prisma.itemPedido.groupBy({

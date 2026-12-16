@@ -4,13 +4,13 @@ import { SignJWT } from "jose";
 
 // Testes contra um servidor rodando (local). Só rodam com SEGURANCA_BASE_URL,
 // por exemplo: SEGURANCA_BASE_URL=http://localhost:3000 npm run test:seguranca
-// Nenhum deles grava no banco: usam tokens temporários de contas que não
-// existem e e-mails inexistentes.
+// Nenhum deles entra no painel: usam cookies bem assinados, mas sem sessão
+// registrada no banco, e e-mails inexistentes.
 const BASE = process.env.SEGURANCA_BASE_URL;
 const pular = !BASE || !process.env.JWT_SECRET;
 
 async function tokenTemporario(permissoes: string[], isMaster = false) {
-  return new SignJWT({ email: "teste@exemplo.invalid", nome: "Teste", isMaster, permissoes })
+  return new SignJWT({ sid: "sessao-sem-registro", email: "teste@exemplo.invalid", nome: "Teste", isMaster, permissoes })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject("teste-sem-registro")
     .setIssuedAt()
@@ -52,21 +52,24 @@ test("SEC-15: e-mail inexistente recebe a mensagem única e leva o tempo do bcry
   assert.ok(duracao > 25, `resposta rápida demais (${duracao.toFixed(0)} ms)`);
 });
 
-test("SEC-16: API recusa senha curta ao criar e ao trocar (antes de gravar)", { skip: pular }, async () => {
+test("cookie bem assinado sem sessão no banco não abre nada", { skip: pular }, async () => {
   const token = await tokenTemporario([], true);
   const headers = { "Content-Type": "application/json", cookie: `admin_session=${token}` };
+  for (const rota of ["usuarios", "pedidos/export", "seletiva/export", "produtos", "mensagens"]) {
+    const res = await fetch(`${BASE}/api/admin/${rota}`, { headers });
+    assert.equal(res.status, 401, rota);
+  }
   const criar = await fetch(`${BASE}/api/admin/usuarios`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ email: "teste@exemplo.invalid", nome: "Teste", senha: "curta123", isMaster: false, permissoes: ["seletiva"] }),
+    body: JSON.stringify({ email: "teste@exemplo.invalid", nome: "Teste", senha: "senha-bem-grande", isMaster: true, permissoes: [] }),
   });
-  assert.equal(criar.status, 400);
-  const trocar = await fetch(`${BASE}/api/admin/usuarios/id-que-nao-existe`, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({ email: "teste@exemplo.invalid", nome: "Teste", senha: "curta123", isMaster: false, permissoes: ["seletiva"] }),
-  });
-  assert.equal(trocar.status, 400);
+  assert.equal(criar.status, 401);
+  for (const pagina of ["/admin", "/admin/usuarios", "/admin/pedidos"]) {
+    const res = await fetch(`${BASE}${pagina}`, { redirect: "manual", headers });
+    assert.equal(res.status, 307, pagina);
+    assert.match(res.headers.get("location") ?? "", /\/admin\/login/);
+  }
 });
 
 test("SEC-14 / INF-03: cabeçalhos de segurança e admin fora dos buscadores", { skip: pular }, async () => {
@@ -88,28 +91,10 @@ test("SEC-14 / INF-03: cabeçalhos de segurança e admin fora dos buscadores", {
   assert.equal(api.headers.get("x-robots-tag"), "noindex, nofollow");
 });
 
-test("SEC-13: upload recusa conta sem Produtos/Notícias e arquivo que não é imagem", { skip: pular }, async () => {
-  const falso = () => {
-    const form = new FormData();
-    // HTML com tipo de imagem informado pelo "navegador": deve ser recusado pelos bytes.
-    form.append("file", new Blob(["<html><script>alert(1)</script></html>"], { type: "image/png" }), "foto.png");
-    return form;
-  };
-  const restrito = await tokenTemporario(["seletiva"]);
-  const semPermissao = await fetch(`${BASE}/api/admin/upload`, { method: "POST", headers: { cookie: `admin_session=${restrito}` }, body: falso() });
-  assert.equal(semPermissao.status, 403);
-
-  const produtos = await tokenTemporario(["produtos"]);
-  const arquivoFalso = await fetch(`${BASE}/api/admin/upload`, { method: "POST", headers: { cookie: `admin_session=${produtos}` }, body: falso() });
-  // 400 quando o R2 está configurado (local); 503 se não estiver. Nos dois casos nada é enviado.
-  assert.ok([400, 503].includes(arquivoFalso.status), `status ${arquivoFalso.status}`);
-});
-
-test("Início do painel: sem login vai direto pra entrada, e conta restrita entra", { skip: pular }, async () => {
-  const semLogin = await fetch(`${BASE}/admin`, { redirect: "manual" });
-  assert.equal(semLogin.status, 307);
-  assert.match(semLogin.headers.get("location") ?? "", /\/admin\/login/);
-  const restrito = await tokenTemporario(["seletiva"]);
-  const comLogin = await fetch(`${BASE}/admin`, { redirect: "manual", headers: { cookie: `admin_session=${restrito}` } });
-  assert.equal(comLogin.status, 200);
+test("SEC-13: upload e Início do painel exigem login", { skip: pular }, async () => {
+  const upload = await fetch(`${BASE}/api/admin/upload`, { method: "POST", body: new FormData() });
+  assert.equal(upload.status, 401);
+  const inicio = await fetch(`${BASE}/admin`, { redirect: "manual" });
+  assert.equal(inicio.status, 307);
+  assert.match(inicio.headers.get("location") ?? "", /\/admin\/login/);
 });

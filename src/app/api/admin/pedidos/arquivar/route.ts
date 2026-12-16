@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { registrarAcao } from "@/lib/adminLog";
 import { numeroPedido } from "@/lib/pedidosAgrupados";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ const bodySchema = z.object({
 // Arquiva pedido de teste ou descartado (sai das listas, contagens e produção)
 // ou devolve pra lista. Não apaga nada.
 export async function POST(req: NextRequest) {
+  const negado = await barrarApi("pedidos");
+  if (negado) return negado;
+
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });

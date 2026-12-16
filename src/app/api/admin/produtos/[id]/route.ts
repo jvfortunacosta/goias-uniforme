@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,9 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const negado = await barrarApi("produtos");
+  if (negado) return negado;
+
   const { id } = await params;
   const produto = await prisma.produto.findUnique({
     where: { id: Number(id) },
@@ -44,6 +48,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const negado = await barrarApi("produtos");
+  if (negado) return negado;
+
   const { id } = await params;
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);

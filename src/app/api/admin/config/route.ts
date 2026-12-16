@@ -3,10 +3,14 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { registrarAcao } from "@/lib/adminLog";
 import { getConfiguracaoLoja } from "@/lib/loja";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const negado = await barrarApi("config");
+  if (negado) return negado;
+
   const config = await getConfiguracaoLoja();
   return NextResponse.json(config);
 }
@@ -18,6 +22,9 @@ const bodySchema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
+  const negado = await barrarApi("config");
+  if (negado) return negado;
+
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {

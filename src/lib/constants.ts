@@ -31,6 +31,7 @@ export const STATUS_LABELS: Record<string, string> = {
   processando: "Processando pagamento",
   pago: "Pago",
   recusado: "Recusado",
+  estornado: "Estornado",
 };
 
 export const CATEGORIAS_PRODUTO = [

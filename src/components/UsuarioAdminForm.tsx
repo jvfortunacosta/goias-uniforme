@@ -140,6 +140,11 @@ export function UsuarioAdminForm({ usuarioInicial }: { usuarioInicial?: UsuarioF
             Anote essa senha agora, ela não aparece de novo depois de salvar.
           </p>
         )}
+        {editando && (
+          <p className="mt-1 text-xs text-painel-suave">
+            Mudar a senha, o e-mail ou o acesso desconecta essa conta dos aparelhos em que ela está aberta.
+          </p>
+        )}
       </div>
 
       <label className="flex min-h-11 items-center gap-2 text-sm">

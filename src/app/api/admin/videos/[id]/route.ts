@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { registrarAcao } from "@/lib/adminLog";
 import { extrairYoutubeId } from "@/lib/format";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,9 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const negado = await barrarApi("videos");
+  if (negado) return negado;
+
   const { id } = await params;
   const video = await prisma.video.findUnique({ where: { id } });
   if (!video) {
@@ -29,6 +33,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const negado = await barrarApi("videos");
+  if (negado) return negado;
+
   const { id } = await params;
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
@@ -63,6 +70,9 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const negado = await barrarApi("videos");
+  if (negado) return negado;
+
   const { id } = await params;
   const removido = await prisma.video.delete({ where: { id } });
   await registrarAcao("video.excluir", `Excluiu o vídeo "${removido.titulo}"`);

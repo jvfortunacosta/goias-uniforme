@@ -9,6 +9,7 @@ import {
   rotuloEtapa,
 } from "@/lib/pedidosAgrupados";
 import { ordemTamanho, resumirPorProduto } from "@/lib/producao";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function FichaProducaoPage({
 }: {
   searchParams: Promise<{ n?: string }>;
 }) {
+  await exigirPagina("pedidos");
   const { n } = await searchParams;
   const numeros = new Set(
     (n ?? "")

@@ -4,8 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { calcularFrete } from "@/lib/melhorenvio";
 
 const bodySchema = z.object({
-  cep: z.string().min(8),
-  produtoIds: z.array(z.number().int()).min(1),
+  cep: z.string().min(8).max(10),
+  produtoIds: z.array(z.number().int()).min(1).max(60),
 });
 
 export async function POST(req: NextRequest) {

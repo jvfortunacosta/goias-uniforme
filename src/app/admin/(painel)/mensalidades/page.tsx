@@ -18,6 +18,7 @@ import {
 } from "@/lib/mensalidades";
 import { carregarMes, contarSemMensalidade, resumoDoMes } from "@/lib/mensalidadesPainel";
 import { prisma } from "@/lib/prisma";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ const setaMes =
   "inline-flex h-11 w-11 items-center justify-center rounded-lg text-painel-tinta hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500";
 
 export default async function MensalidadesPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  await exigirPagina("mensalidades");
   const { mes: mesPedido } = await searchParams;
   const hoje = hojeEmBrasilia();
   const atual = competenciaDoDia(hoje);

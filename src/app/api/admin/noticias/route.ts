@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const negado = await barrarApi("noticias");
+  if (negado) return negado;
+
   const noticias = await prisma.noticia.findMany({ orderBy: { publicadoEm: "desc" } });
   return NextResponse.json(noticias);
 }
@@ -19,6 +23,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const negado = await barrarApi("noticias");
+  if (negado) return negado;
+
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {

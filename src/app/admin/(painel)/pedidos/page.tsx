@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { agruparPedidos } from "@/lib/pedidosAgrupados";
-import { getAdminSession, temPermissao } from "@/lib/auth";
+import { temPermissao } from "@/lib/auth";
 import { getConfiguracaoLoja, vendasEstaoAbertas } from "@/lib/loja";
 import { botaoSecundario, CabecalhoPagina, Selo } from "@/components/AdminUi";
 import { BotaoConfigurar } from "@/components/BotaoConfigurar";
 import { PedidosAdminLista } from "@/components/PedidosAdminLista";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +14,12 @@ export default async function AdminPedidosPage({
 }: {
   searchParams: Promise<{ aba?: string; q?: string; pedido?: string }>;
 }) {
+  const session = await exigirPagina("pedidos");
   const { aba, q, pedido } = await searchParams;
 
-  const [pedidos, config, session] = await Promise.all([
+  const [pedidos, config] = await Promise.all([
     prisma.pedido.findMany({ orderBy: { dataCriacao: "desc" }, include: { itens: true } }),
     getConfiguracaoLoja(),
-    getAdminSession(),
   ]);
   const aberta = vendasEstaoAbertas(config);
 
@@ -31,7 +32,7 @@ export default async function AdminPedidosPage({
             <a href="/api/admin/pedidos/export" className={botaoSecundario}>
               Exportar
             </a>
-            {session && temPermissao(session, "config") && (
+            {temPermissao(session, "config") && (
               <BotaoConfigurar
                 titulo="Abrir e fechar vendas"
                 tipo="loja"

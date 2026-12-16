@@ -1,29 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MENSAGEM_SELETIVA_ENCERRADA, seletivaEstaAberta } from "@/lib/loja";
-import { mpPayment } from "@/lib/mercadopago";
 import { sendSeletivaConfirmadaEmail } from "@/lib/email";
+import { dentroDoLimite, LIMITES, limitePorIp } from "@/lib/limites";
+import { mpPayment } from "@/lib/mercadopago";
+import { registrarPagamentoInscricao } from "@/lib/registrarPagamento";
 import { dadosPagadorSeletiva, itemSeletiva } from "@/lib/seletivaPagamento";
 
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  inscricaoId: z.string().min(1),
+  inscricaoId: z.string().min(1).max(40),
   deviceId: z.string().max(200).optional(),
   formData: z.object({
     transaction_amount: z.number(),
-    token: z.string().optional(),
+    token: z.string().max(200).optional(),
     installments: z.number().optional(),
-    payment_method_id: z.string(),
-    issuer_id: z.union([z.string(), z.number()]).optional(),
+    payment_method_id: z.string().max(60),
+    issuer_id: z.union([z.string().max(20), z.number()]).optional(),
     payer: z.object({
-      email: z.string().email(),
+      // Sem e-mail no formulário, vale o da inscrição.
+      email: z.string().email().max(254).optional(),
       identification: z
         .object({
-          type: z.string().optional(),
-          number: z.string().optional(),
+          type: z.string().max(20).optional(),
+          number: z.string().max(30).optional(),
         })
         .optional(),
     }),
@@ -55,6 +57,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Esta inscrição já foi paga." }, { status: 409 });
   }
 
+  // Sem limite, a conta do clube serviria pra testar cartões roubados. O Pix tem
+  // contagem separada: quem errou o cartão ainda consegue pagar.
+  const ehPix = formData.payment_method_id === "pix";
+  const dentro =
+    (await limitePorIp(LIMITES.pagamentoPorIp, req)) &&
+    (ehPix
+      ? await dentroDoLimite(LIMITES.pixPorInscricao, inscricao.id)
+      : (await dentroDoLimite(LIMITES.cartaoPorInscricao, inscricao.id)) &&
+        (await limitePorIp(LIMITES.cartaoPorIp, req)) &&
+        (await dentroDoLimite(LIMITES.cartaoNoSite, "todos")));
+  if (!dentro) {
+    return NextResponse.json(
+      {
+        error: ehPix
+          ? "Foram gerados muitos códigos Pix em pouco tempo. Espere uma hora e tente de novo."
+          : "Foram feitas muitas tentativas com cartão. Pague com Pix ou use o botão do Mercado Pago.",
+      },
+      { status: 429 }
+    );
+  }
+
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
   const { primeiroNome, sobrenome, telefone } = dadosPagadorSeletiva(inscricao);
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
@@ -68,7 +91,7 @@ export async function POST(req: NextRequest) {
         payment_method_id: formData.payment_method_id,
         issuer_id: formData.issuer_id ? Number(formData.issuer_id) : undefined,
         payer: {
-          email: formData.payer.email,
+          email: formData.payer.email ?? inscricao.email,
           identification: formData.payer.identification,
           first_name: primeiroNome,
           last_name: sobrenome,
@@ -86,24 +109,15 @@ export async function POST(req: NextRequest) {
       requestOptions: deviceId ? { meliSessionId: deviceId } : undefined,
     });
 
-    let statusPagamento = inscricao.statusPagamento;
-    if (payment.status === "approved") statusPagamento = "pago";
-    else if (payment.status === "rejected") statusPagamento = "recusado";
-    else if (payment.status === "pending" || payment.status === "in_process")
-      statusPagamento = "pendente";
-
-    const inscricaoAtualizada = await prisma.inscricaoSeletiva.update({
-      where: { id: inscricao.id },
-      data: {
-        statusPagamento,
-        mercadopagoPaymentId: String(payment.id),
-        mercadopagoRaw: payment as unknown as Prisma.InputJsonValue,
-        dataPagamento: statusPagamento === "pago" ? new Date() : null,
-      },
+    // A cobrança já foi feita: se a gravação falhar, responder erro faria a
+    // pessoa pagar de novo. O aviso automático do Mercado Pago grava depois.
+    const registro = await registrarPagamentoInscricao(inscricao.id, payment).catch((e) => {
+      console.error(`Pagamento ${payment.id} feito, mas ainda não gravado:`, e);
+      return null;
     });
 
-    if (statusPagamento === "pago") {
-      sendSeletivaConfirmadaEmail(inscricaoAtualizada).catch((e) =>
+    if (registro?.recemPago && registro.inscricao) {
+      sendSeletivaConfirmadaEmail(registro.inscricao).catch((e) =>
         console.error("Erro ao enviar e-mail de confirmação da seletiva:", e)
       );
     }

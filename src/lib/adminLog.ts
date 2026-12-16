@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { getAdminSession } from "./auth";
+import { getAdminSession } from "./sessao";
 import { SECOES_ADMIN } from "./constants";
 
 // Registra quem fez o quê no admin. Nunca derruba a ação principal: se o

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { AdminDeleteButton } from "@/components/AdminDeleteButton";
 import { botaoPrimario, CabecalhoPagina, Selo } from "@/components/AdminUi";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ const linkAcao =
   "inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-forest-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500";
 
 export default async function AdminNoticiasPage() {
+  await exigirPagina("noticias");
   const noticias = await prisma.noticia.findMany({ orderBy: { publicadoEm: "desc" } });
   const agora = new Date();
 

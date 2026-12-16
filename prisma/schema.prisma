@@ -112,18 +112,41 @@ model ConfiguracaoLoja {
 }
 
 model AdminUser {
-  id               String    @id @default(cuid())
-  email            String    @unique
+  id               String        @id @default(cuid())
+  email            String        @unique
   senhaHash        String
   nome             String
   // Master vê e gerencia tudo, inclusive outros usuários. Contas não-master
   // só acessam as seções listadas em permissoes.
-  isMaster         Boolean   @default(false)
-  permissoes       String[]  @default([])
-  criadoEm         DateTime  @default(now())
+  isMaster         Boolean       @default(false)
+  permissoes       String[]      @default([])
+  criadoEm         DateTime      @default(now())
   ultimoAcessoEm   DateTime?
-  tentativasFalhas Int       @default(0)
+  tentativasFalhas Int           @default(0)
   bloqueadoAte     DateTime?
+  sessoes          SessaoAdmin[]
+}
+
+// Um login no painel. O cookie só vale enquanto a linha existir: sair, trocar a
+// senha, mudar o acesso ou apagar a conta remove a linha e derruba o acesso.
+model SessaoAdmin {
+  id        String    @id
+  usuarioId String
+  usuario   AdminUser @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  criadaEm  DateTime  @default(now())
+  expiraEm  DateTime
+
+  @@index([usuarioId])
+}
+
+// Contador de uso das rotas públicas (compras, inscrições, cartões, login).
+// A chave é um código sem volta: não dá pra ler o IP nem o e-mail a partir dela.
+model LimiteUso {
+  chave    String   @id
+  contagem Int
+  expiraEm DateTime
+
+  @@index([expiraEm])
 }
 
 model Noticia {

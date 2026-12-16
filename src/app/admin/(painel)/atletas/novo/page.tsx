@@ -4,10 +4,12 @@ import { opcoesDoFormulario } from "@/lib/atletaForm";
 import { ATLETA_VAZIO } from "@/lib/atletaFormCampos";
 import { getConfiguracaoMensalidade } from "@/lib/cobranca";
 import { competenciaDoDia, hojeEmBrasilia, somarMeses, vencimentoDa } from "@/lib/mensalidades";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 export default async function NovoAtletaPage() {
+  await exigirPagina("atletas");
   const hoje = hojeEmBrasilia();
   const atual = competenciaDoDia(hoje);
   const { diaVencimento } = await getConfiguracaoMensalidade();

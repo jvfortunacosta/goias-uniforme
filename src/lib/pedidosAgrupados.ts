@@ -4,11 +4,12 @@ import type { ItemPedido, Pedido } from "@prisma/client";
 // um pedido novo. Aqui os pedidos são agrupados por compra só na leitura, sem
 // alterar nenhum registro.
 
-export type StatusCompra = "pago" | "pendente" | "recusado";
+// Estornado: foi pago e o Mercado Pago devolveu o dinheiro (devolução do clube ou
+// contestação do cliente no cartão).
+export type StatusCompra = "pago" | "pendente" | "recusado" | "estornado";
 
 export function statusCompra(statusPedido: string): StatusCompra {
-  if (statusPedido === "pago") return "pago";
-  if (statusPedido === "recusado") return "recusado";
+  if (statusPedido === "pago" || statusPedido === "recusado" || statusPedido === "estornado") return statusPedido;
   return "pendente";
 }
 
@@ -69,14 +70,14 @@ export type PedidoSerializado = Omit<
 };
 
 export type CompraAgrupada = {
-  /** Pedido usado pra exibir: o pago, ou o mais recente. */
+  /** Pedido usado pra exibir: o pago, o estornado, ou o mais recente. */
   principal: PedidoSerializado;
   /** Todos os pedidos da compra, do mais recente pro mais antigo. */
   tentativas: PedidoSerializado[];
   status: StatusCompra;
   etapa: Etapa;
-  /** Só na etapa "cancelado": cartão recusado ou pendente que passou do prazo. */
-  motivoCancelamento: "recusado" | "expirado" | null;
+  /** Só na etapa "cancelado": cartão recusado, pendente que passou do prazo ou dinheiro devolvido. */
+  motivoCancelamento: "recusado" | "expirado" | "estornado" | null;
   arquivada: boolean;
   /**
    * Tentativas feitas pouco antes do pagamento com itens diferentes dos pagos
@@ -114,7 +115,8 @@ function assinaturaItens(p: { itens: ItemPedido[] }) {
     .join("|");
 }
 
-const ehPago = (p: Pedido) => p.statusPedido === "pago";
+// O estornado também foi uma compra de verdade: não se mistura com outra.
+const ehPago = (p: Pedido) => p.statusPedido === "pago" || p.statusPedido === "estornado";
 
 // Mesmo CPF + exatamente os mesmos itens = mesma compra. Duas compras pagas
 // iguais são compras de verdade e nunca se juntam: nesse caso cada uma vira um
@@ -187,10 +189,13 @@ function etapaDoAndamento(statusOperacional: string | null): Etapa {
 function montarCompras(grupos: PedidoComItens[][], agora: Date, arquivada: boolean): CompraAgrupada[] {
   return grupos.map((grupo) => {
     const tentativas = [...grupo].sort((a, b) => b.dataCriacao.getTime() - a.dataCriacao.getTime());
-    const pago = tentativas.find(ehPago);
-    const principal = pago ?? tentativas[0];
+    const pago = tentativas.find((p) => p.statusPedido === "pago");
+    const estornado = pago ? undefined : tentativas.find((p) => p.statusPedido === "estornado");
+    const principal = pago ?? estornado ?? tentativas[0];
     const status: StatusCompra = pago
       ? "pago"
+      : estornado
+      ? "estornado"
       : tentativas.some((p) => statusCompra(p.statusPedido) === "pendente")
         ? "pendente"
         : "recusado";
@@ -205,7 +210,7 @@ function montarCompras(grupos: PedidoComItens[][], agora: Date, arquivada: boole
       if (etapa === "cancelado") motivoCancelamento = "expirado";
     } else {
       etapa = "cancelado";
-      motivoCancelamento = "recusado";
+      motivoCancelamento = status;
     }
 
     const divergentes = pago
@@ -254,7 +259,9 @@ export function rotuloEtapa(compra: Pick<CompraAgrupada, "etapa" | "motivoCancel
     case "aguardando_pagamento":
       return "Aguardando pagamento";
     case "cancelado":
-      return compra.motivoCancelamento === "expirado" ? "Expirado" : "Recusado";
+      return { expirado: "Expirado", estornado: "Estornado", recusado: "Recusado" }[
+        compra.motivoCancelamento ?? "recusado"
+      ];
   }
 }
 

@@ -5,6 +5,7 @@ import { ErroCobranca, registrarPagamento } from "@/lib/cobranca";
 import { diaValido, FORMAS_PAGAMENTO, nomeDoMes } from "@/lib/mensalidades";
 import { prisma } from "@/lib/prisma";
 import { comErrosTratados, erro, nomeDeQuemFez } from "@/lib/respostaCobranca";
+import { barrarApi } from "@/lib/sessao";
 
 export const maxDuration = 60;
 
@@ -15,6 +16,9 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const negado = await barrarApi("atletas");
+  if (negado) return negado;
+
   const { id } = await params;
   const dados = schema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro(dados.error.issues[0]?.message ?? "Dados inválidos.");

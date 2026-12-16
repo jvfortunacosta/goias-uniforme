@@ -4,10 +4,12 @@ import { AtletasLista } from "@/components/AtletasLista";
 import { Icone } from "@/components/Icone";
 import { hojeEmBrasilia } from "@/lib/mensalidades";
 import { carregarAtletas } from "@/lib/mensalidadesPainel";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 export default async function AtletasPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
+  await exigirPagina("atletas");
   const [{ ver }, atletas] = await Promise.all([searchParams, carregarAtletas(hojeEmBrasilia())]);
   const aba = ver === "incompletos" || ver === "inativos" ? ver : "ativos";
   return (

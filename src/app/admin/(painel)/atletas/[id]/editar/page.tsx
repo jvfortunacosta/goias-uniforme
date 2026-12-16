@@ -8,10 +8,12 @@ import { formatarCpf, formatarTelefone } from "@/lib/contato";
 import { textoDeCentavos } from "@/lib/format";
 import { hojeEmBrasilia, paraDia } from "@/lib/mensalidades";
 import { prisma } from "@/lib/prisma";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 export default async function EditarAtletaPage({ params }: { params: Promise<{ id: string }> }) {
+  await exigirPagina("atletas");
   const { id } = await params;
   const a = await prisma.atleta.findUnique({
     where: { id },

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { mpPayment, mpPreference } from "@/lib/mercadopago";
 import { sendPaymentConfirmedEmail, sendSeletivaConfirmadaEmail } from "@/lib/email";
+import { registrarPagamentoInscricao, registrarPagamentoPedido } from "@/lib/registrarPagamento";
 
 function validarAssinatura(
   xSignature: string,
@@ -75,58 +75,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true });
   }
 
-  const isPix = payment.payment_method_id === "pix";
+  const { recemPago, pedido: pago } = await registrarPagamentoPedido(pedido.id, payment);
 
-  let statusPedido = pedido.statusPedido;
-  if (payment.status === "approved") statusPedido = "pago";
-  else if (payment.status === "rejected") statusPedido = "recusado";
-  else if (payment.status === "pending" || payment.status === "in_process") {
-    statusPedido = isPix ? "aguardando_pix" : "processando";
-  }
-
-  const jaEstavaPago = pedido.statusPedido === "pago";
-
-  // Update condicionado no banco (não em memória): quando o pedido tem várias
-  // tentativas de pagamento concorrentes (ex: cartão recusado + Pix aprovado
-  // quase ao mesmo tempo), dois webhooks podem chegar e ser processados em
-  // paralelo. Checar "pedido.statusPedido === 'pago'" com o valor já lido em
-  // memória não impede a corrida, porque os dois requests podem ler o mesmo
-  // estado "não pago" antes de qualquer um escrever. Colocar a condição no
-  // WHERE do update faz o Postgres decidir atomicamente na hora de gravar,
-  // usando o estado real e mais atual da linha, não o que foi lido antes.
-  const resultado = await prisma.pedido.updateMany({
-    where: {
-      id: pedido.id,
-      ...(statusPedido === "pago" ? {} : { statusPedido: { not: "pago" } }),
-    },
-    data: {
-      mercadopagoPaymentId: String(payment.id),
-      metodoPagamento: isPix ? "pix" : "credit_card",
-      parcelas: payment.installments ?? pedido.parcelas,
-      statusPedido,
-      mercadopagoRaw: payment as unknown as Prisma.InputJsonValue,
-      ...(statusPedido === "pago" && !pedido.dataPagamento
-        ? { dataPagamento: new Date() }
-        : {}),
-    },
-  });
-
-  if (resultado.count === 0 || statusPedido !== "pago") {
-    return NextResponse.json({ received: true });
-  }
-
-  const pedidoAtualizado = await prisma.pedido.findUnique({
-    where: { id: pedido.id },
-    include: { itens: true },
-  });
-  if (!pedidoAtualizado) return NextResponse.json({ received: true });
-
-  if (!jaEstavaPago) {
-    sendPaymentConfirmedEmail(pedidoAtualizado).catch((e) =>
+  if (recemPago && pago) {
+    sendPaymentConfirmedEmail(pago).catch((e) =>
       console.error("Erro ao enviar e-mail de pagamento:", e)
     );
-    if (pedido.mercadopagoPreferenceId) {
-      const itemsExpirados = pedidoAtualizado.itens.map((item) => ({
+    if (pago.mercadopagoPreferenceId) {
+      const itemsExpirados = pago.itens.map((item) => ({
         id: String(item.produtoId),
         title: item.nomeProduto,
         quantity: 1,
@@ -135,15 +91,15 @@ export async function POST(req: NextRequest) {
       }));
       itemsExpirados.push({
         id: "frete",
-        title: `Frete${pedidoAtualizado.freteServico ? ` (${pedidoAtualizado.freteServico})` : ""}`,
+        title: `Frete${pago.freteServico ? ` (${pago.freteServico})` : ""}`,
         quantity: 1,
-        unit_price: pedidoAtualizado.freteCents / 100,
+        unit_price: pago.freteCents / 100,
         currency_id: "BRL",
       });
 
       mpPreference
         .update({
-          id: pedido.mercadopagoPreferenceId,
+          id: pago.mercadopagoPreferenceId,
           updatePreferenceRequest: {
             items: itemsExpirados,
             expires: true,
@@ -172,43 +128,10 @@ async function processarPagamentoSeletiva(
 
   if (!inscricao) return;
 
-  let statusPagamento = inscricao.statusPagamento;
-  if (payment.status === "approved") statusPagamento = "pago";
-  else if (payment.status === "rejected") statusPagamento = "recusado";
-  else if (payment.status === "pending" || payment.status === "in_process") {
-    statusPagamento = "pendente";
-  }
+  const { recemPago, inscricao: paga } = await registrarPagamentoInscricao(inscricao.id, payment);
+  if (!recemPago || !paga) return;
 
-  const jaEstavaPago = inscricao.statusPagamento === "pago";
-
-  // Mesmo motivo do updateMany condicionado em processarPagamentoSeletiva do
-  // Pedido: evita que um webhook atrasado/concorrente de uma tentativa de
-  // pagamento diferente derrube uma inscrição que já foi paga.
-  const resultado = await prisma.inscricaoSeletiva.updateMany({
-    where: {
-      id: inscricao.id,
-      ...(statusPagamento === "pago" ? {} : { statusPagamento: { not: "pago" } }),
-    },
-    data: {
-      mercadopagoPaymentId: String(payment.id),
-      statusPagamento,
-      mercadopagoRaw: payment as unknown as Prisma.InputJsonValue,
-      ...(statusPagamento === "pago" && !inscricao.dataPagamento
-        ? { dataPagamento: new Date() }
-        : {}),
-      // Inscrição paga nunca fica escondida, mesmo se alguém tinha excluído.
-      ...(statusPagamento === "pago" ? { excluidoEm: null } : {}),
-    },
-  });
-
-  if (resultado.count === 0 || statusPagamento !== "pago" || jaEstavaPago) return;
-
-  const inscricaoAtualizada = await prisma.inscricaoSeletiva.findUnique({
-    where: { id: inscricao.id },
-  });
-  if (!inscricaoAtualizada) return;
-
-  sendSeletivaConfirmadaEmail(inscricaoAtualizada).catch((e) =>
+  sendSeletivaConfirmadaEmail(paga).catch((e) =>
     console.error("Erro ao enviar e-mail de confirmação da seletiva:", e)
   );
 }

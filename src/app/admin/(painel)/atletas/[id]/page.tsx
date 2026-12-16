@@ -23,6 +23,7 @@ import {
   somarMeses,
 } from "@/lib/mensalidades";
 import { prisma } from "@/lib/prisma";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ export default async function FichaAtletaPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ ano?: string; historico?: string }>;
 }) {
+  await exigirPagina("atletas");
   const [{ id }, { ano: anoPedido, historico: verHistorico }] = await Promise.all([params, searchParams]);
   const tudo = verHistorico === "tudo";
   const [atleta, historico] = await Promise.all([
