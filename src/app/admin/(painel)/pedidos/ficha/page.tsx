@@ -7,6 +7,7 @@ import {
   nomeExibicao,
   numeroPedido,
   rotuloEtapa,
+  SEM_PAGAMENTO_BRUTO,
 } from "@/lib/pedidosAgrupados";
 import { ordemTamanho, resumirPorProduto } from "@/lib/producao";
 import { exigirPagina } from "@/lib/sessao";
@@ -41,6 +42,7 @@ export default async function FichaProducaoPage({
   const pedidos = await prisma.pedido.findMany({
     where: { arquivadoEm: null },
     include: { itens: true },
+    omit: SEM_PAGAMENTO_BRUTO,
   });
   const compras = agruparPedidos(pedidos)
     .filter((c) => c.status === "pago" && numeros.has(c.principal.numero))

@@ -29,9 +29,13 @@ export function calcularIdade(nascimento: Date, referencia: Date) {
   return idade;
 }
 
+/** O registro do Mercado Pago é pesado e as listas não usam: nem sai do banco. */
+export const SEM_PAGAMENTO_BRUTO = { mercadopagoRaw: true } as const;
+export type InscricaoLeve = Omit<InscricaoSeletiva, keyof typeof SEM_PAGAMENTO_BRUTO>;
+
 export type InscricaoAtleta = Omit<
-  InscricaoSeletiva,
-  "dataNascimento" | "criadoEm" | "dataPagamento" | "excluidoEm" | "mercadopagoRaw"
+  InscricaoLeve,
+  "dataNascimento" | "criadoEm" | "dataPagamento" | "excluidoEm"
 > & {
   dataNascimento: string;
   criadoEm: string;
@@ -51,7 +55,7 @@ export type AtletaSeletiva = {
 };
 
 // Sinaliza dados que provavelmente foram digitados errado. Não corrige nada.
-export function alertasDaInscricao(i: InscricaoSeletiva, referencia: Date): string[] {
+export function alertasDaInscricao(i: InscricaoLeve, referencia: Date): string[] {
   const alertas: string[] = [];
   if (i.alturaCm < 100 || i.alturaCm > 230) {
     alertas.push(`Altura de ${i.alturaCm} cm parece errada (esperado entre 100 e 230 cm).`);
@@ -75,7 +79,9 @@ export function alertasDaInscricao(i: InscricaoSeletiva, referencia: Date): stri
   return alertas;
 }
 
-function serializar(i: InscricaoSeletiva): InscricaoAtleta {
+// Se uma busca esquecer o omit, o registro do pagamento é descartado aqui e não
+// chega ao navegador.
+function serializar(i: InscricaoLeve & Partial<Pick<InscricaoSeletiva, "mercadopagoRaw">>): InscricaoAtleta {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { mercadopagoRaw, ...resto } = i;
   return {
@@ -93,7 +99,7 @@ function serializar(i: InscricaoSeletiva): InscricaoAtleta {
 // Alves Rezende"), mas mantém separados irmãos inscritos pelo mesmo
 // responsável, que dividem e-mail mas não nascimento nem primeiro nome.
 export function agruparPorAtleta(
-  inscricoes: InscricaoSeletiva[],
+  inscricoes: InscricaoLeve[],
   referencia: Date = new Date()
 ): AtletaSeletiva[] {
   const pai = inscricoes.map((_, i) => i);
@@ -119,7 +125,7 @@ export function agruparPorAtleta(
     }
   });
 
-  const grupos = new Map<number, InscricaoSeletiva[]>();
+  const grupos = new Map<number, InscricaoLeve[]>();
   inscricoes.forEach((inscricao, indice) => {
     const r = raiz(indice);
     grupos.set(r, [...(grupos.get(r) ?? []), inscricao]);
@@ -139,9 +145,10 @@ export function agruparPorAtleta(
       "recusado" as StatusAtleta
     );
 
+    const prontas = new Map(tentativas.map((t) => [t, serializar(t)]));
     return {
-      principal: serializar(principal),
-      tentativas: tentativas.map(serializar),
+      principal: prontas.get(principal)!,
+      tentativas: [...prontas.values()],
       status,
       idade: calcularIdade(principal.dataNascimento, referencia),
       alertas: alertasDaInscricao(principal, referencia),

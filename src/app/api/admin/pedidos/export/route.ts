@@ -6,6 +6,7 @@ import {
   numeroPedido,
   ROTULO_OPERACIONAL,
   rotuloPagamento,
+  SEM_PAGAMENTO_BRUTO,
   type StatusOperacional,
 } from "@/lib/pedidosAgrupados";
 import { barrarApi } from "@/lib/sessao";
@@ -31,6 +32,7 @@ export async function GET(req: NextRequest) {
     where: { arquivadoEm: null, ...(filtro ? { statusPedido: filtro } : {}) },
     orderBy: { numero: "desc" },
     include: { itens: true },
+    omit: SEM_PAGAMENTO_BRUTO,
   });
 
   const cabecalho = [

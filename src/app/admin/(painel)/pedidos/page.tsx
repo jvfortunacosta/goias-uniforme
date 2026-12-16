@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { agruparPedidos } from "@/lib/pedidosAgrupados";
+import { agruparPedidos, SEM_PAGAMENTO_BRUTO } from "@/lib/pedidosAgrupados";
 import { temPermissao } from "@/lib/auth";
 import { getConfiguracaoLoja, vendasEstaoAbertas } from "@/lib/loja";
 import { botaoSecundario, CabecalhoPagina, Selo } from "@/components/AdminUi";
@@ -18,7 +18,11 @@ export default async function AdminPedidosPage({
   const { aba, q, pedido } = await searchParams;
 
   const [pedidos, config] = await Promise.all([
-    prisma.pedido.findMany({ orderBy: { dataCriacao: "desc" }, include: { itens: true } }),
+    prisma.pedido.findMany({
+      orderBy: { dataCriacao: "desc" },
+      include: { itens: true },
+      omit: SEM_PAGAMENTO_BRUTO,
+    }),
     getConfiguracaoLoja(),
   ]);
   const aberta = vendasEstaoAbertas(config);

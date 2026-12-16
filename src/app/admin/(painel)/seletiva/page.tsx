@@ -6,7 +6,7 @@ import { Icone } from "@/components/Icone";
 import { MenuSuspenso } from "@/components/MenuSuspenso";
 import { SeletivaAdminLista } from "@/components/SeletivaAdminLista";
 import { getConfiguracaoLoja, seletivaAbertaAgora } from "@/lib/loja";
-import { agruparPorAtleta, contarPorStatus } from "@/lib/seletivaAtletas";
+import { agruparPorAtleta, contarPorStatus, SEM_PAGAMENTO_BRUTO } from "@/lib/seletivaAtletas";
 import { EDICAO_ATUAL, EDICOES_SELETIVA, edicaoPorId, filtroDaEdicao } from "@/lib/seletivaEvento";
 import { exigirPagina } from "@/lib/sessao";
 
@@ -24,7 +24,11 @@ export default async function AdminSeletivaPage({
   const ehAtual = edicao.id === EDICAO_ATUAL.id;
 
   const [todasInscricoes, config] = await Promise.all([
-    prisma.inscricaoSeletiva.findMany({ where: filtroDaEdicao(edicao), orderBy: { criadoEm: "desc" } }),
+    prisma.inscricaoSeletiva.findMany({
+      where: filtroDaEdicao(edicao),
+      orderBy: { criadoEm: "desc" },
+      omit: SEM_PAGAMENTO_BRUTO,
+    }),
     getConfiguracaoLoja(),
   ]);
 

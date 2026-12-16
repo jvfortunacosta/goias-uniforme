@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { celulaCsv } from "@/lib/csv";
 import { formatCents, formatDataHora } from "@/lib/format";
+import { SEM_PAGAMENTO_BRUTO } from "@/lib/seletivaAtletas";
 import { edicaoPorId, filtroDaEdicao } from "@/lib/seletivaEvento";
 import { barrarApi } from "@/lib/sessao";
 
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
   const inscricoes = await prisma.inscricaoSeletiva.findMany({
     where: { excluidoEm: null, ...filtroDaEdicao(edicao), ...(filtro ? { statusPagamento: filtro } : {}) },
     orderBy: { criadoEm: "desc" },
+    omit: SEM_PAGAMENTO_BRUTO,
   });
 
   const cabecalho = [
