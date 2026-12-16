@@ -3,7 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { JogoAdminForm } from "@/components/JogoAdminForm";
 import { toDatetimeLocalValue } from "@/lib/format";
 import { CabecalhoPagina } from "@/components/AdminUi";
+import { hojeEmBrasilia } from "@/lib/mensalidades";
 import { exigirPagina } from "@/lib/sessao";
+import { temporadasDaAgenda } from "@/lib/temporadas";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,8 @@ export default async function EditarJogoPage({
     <div>
       <CabecalhoPagina titulo="Editar jogo" voltar={{ href: "/admin/agenda", rotulo: "Agenda" }} />
       <JogoAdminForm
+        temporadas={temporadasDaAgenda(hojeEmBrasilia(), [jogo.temporada])}
+        temporadaAtual={jogo.temporada}
         jogoInicial={{
           id: jogo.id,
           temporada: jogo.temporada,

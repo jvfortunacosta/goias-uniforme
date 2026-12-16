@@ -4,17 +4,23 @@ import { useState } from "react";
 import type { Jogo } from "@prisma/client";
 import { formatDataHora } from "@/lib/format";
 
-const TEMPORADAS = ["2026", "2025"];
-
-export function AgendaTabs({ jogos }: { jogos: Jogo[] }) {
-  const [temporada, setTemporada] = useState(TEMPORADAS[0]);
+export function AgendaTabs({
+  jogos,
+  temporadas,
+  inicial,
+}: {
+  jogos: Jogo[];
+  temporadas: string[];
+  inicial: string;
+}) {
+  const [temporada, setTemporada] = useState(inicial);
 
   const jogosDaTemporada = jogos.filter((j) => j.temporada === temporada);
 
   return (
     <div className="mt-6">
       <div className="flex gap-2 border-b border-slate-200">
-        {TEMPORADAS.map((t) => (
+        {temporadas.map((t) => (
           <button
             key={t}
             type="button"
@@ -25,7 +31,8 @@ export function AgendaTabs({ jogos }: { jogos: Jogo[] }) {
                 : "text-slate-400 hover:text-forest-600"
             }`}
           >
-            Temporada {t}
+            <span className="sr-only sm:not-sr-only">Temporada </span>
+            {t}
           </button>
         ))}
       </div>
