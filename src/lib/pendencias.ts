@@ -2,7 +2,7 @@ import { cache } from "react";
 import { prisma } from "./prisma";
 import { hojeEmBrasilia, paraData, pendenciasDoCadastro } from "./mensalidades";
 import { dadosPagador } from "./cobranca";
-import { agruparPorAtleta } from "./seletivaAtletas";
+import { agruparPorAtleta, SEM_PAGAMENTO_BRUTO } from "./seletivaAtletas";
 import { EDICAO_ATUAL, filtroDaEdicao } from "./seletivaEvento";
 
 export type Pendencias = {
@@ -14,6 +14,14 @@ export type Pendencias = {
   seletiva: number;
   rascunhos: { total: number; maisRecente: Date | null };
 };
+
+/** Inscrições da seletiva atual. O menu e o Início usam a mesma busca. */
+export const inscricoesAtuais = cache(() =>
+  prisma.inscricaoSeletiva.findMany({
+    where: { excluidoEm: null, ...filtroDaEdicao(EDICAO_ATUAL) },
+    omit: SEM_PAGAMENTO_BRUTO,
+  })
+);
 
 /**
  * O que está esperando alguém da equipe. Alimenta os contadores do menu e a
@@ -39,9 +47,7 @@ export const carregarPendencias = cache(async (secoes: string): Promise<Pendenci
         })
       : null,
     pode.has("pedidos") ? prisma.pedido.count({ where: { arquivadoEm: null, statusPedido: "estornado" } }) : 0,
-    pode.has("seletiva")
-      ? prisma.inscricaoSeletiva.findMany({ where: { excluidoEm: null, ...filtroDaEdicao(EDICAO_ATUAL) } })
-      : [],
+    pode.has("seletiva") ? inscricoesAtuais() : [],
     pode.has("noticias")
       ? prisma.noticia.aggregate({ where: { ativo: false }, _count: { _all: true }, _max: { criadoEm: true } })
       : null,

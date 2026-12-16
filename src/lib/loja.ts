@@ -1,12 +1,10 @@
 import { prisma } from "./prisma";
 
 export async function getConfiguracaoLoja() {
-  const config = await prisma.configuracaoLoja.upsert({
-    where: { id: 1 },
-    update: {},
-    create: { id: 1 },
-  });
-  return config;
+  const config = await prisma.configuracaoLoja.findUnique({ where: { id: 1 } });
+  if (config) return config;
+  // Só na primeira vez, com o banco novo: cria a linha com os valores padrão.
+  return prisma.configuracaoLoja.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
 }
 
 export function vendasEstaoAbertas(config: {

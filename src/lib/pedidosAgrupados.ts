@@ -50,17 +50,18 @@ export const PRAZO_PENDENTE_HORAS = 48;
 /** Tentativa com itens diferentes feita até esse tempo antes do pagamento gera aviso. */
 const JANELA_DIVERGENCIA_MS = 24 * 60 * 60 * 1000;
 
-export type PedidoComItens = Pedido & { itens: ItemPedido[] };
+/**
+ * O registro do Mercado Pago (com a imagem do QR Code) pesa mais que o resto do
+ * pedido inteiro. As listas não usam, então nem saem do banco.
+ */
+export const SEM_PAGAMENTO_BRUTO = { mercadopagoRaw: true, qrCodePix: true, qrCodePixBase64: true } as const;
+
+export type PedidoLeve = Omit<Pedido, keyof typeof SEM_PAGAMENTO_BRUTO>;
+export type PedidoComItens = PedidoLeve & { itens: ItemPedido[] };
 
 export type PedidoSerializado = Omit<
-  Pedido,
-  | "dataCriacao"
-  | "dataPagamento"
-  | "statusOperacionalEm"
-  | "arquivadoEm"
-  | "mercadopagoRaw"
-  | "qrCodePix"
-  | "qrCodePixBase64"
+  PedidoLeve,
+  "dataCriacao" | "dataPagamento" | "statusOperacionalEm" | "arquivadoEm"
 > & {
   dataCriacao: string;
   dataPagamento: string | null;
@@ -86,7 +87,11 @@ export type CompraAgrupada = {
   divergentes: PedidoSerializado[];
 };
 
-function serializar(p: PedidoComItens): PedidoSerializado {
+// Se uma busca esquecer o omit, o registro do pagamento é descartado aqui e não
+// chega ao navegador.
+function serializar(
+  p: PedidoComItens & Partial<Pick<Pedido, keyof typeof SEM_PAGAMENTO_BRUTO>>
+): PedidoSerializado {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { mercadopagoRaw, qrCodePix, qrCodePixBase64, ...resto } = p;
   return {
@@ -116,7 +121,7 @@ function assinaturaItens(p: { itens: ItemPedido[] }) {
 }
 
 // O estornado também foi uma compra de verdade: não se mistura com outra.
-const ehPago = (p: Pedido) => p.statusPedido === "pago" || p.statusPedido === "estornado";
+const ehPago = (p: PedidoLeve) => p.statusPedido === "pago" || p.statusPedido === "estornado";
 
 // Mesmo CPF + exatamente os mesmos itens = mesma compra. Duas compras pagas
 // iguais são compras de verdade e nunca se juntam: nesse caso cada uma vira um
@@ -224,14 +229,17 @@ function montarCompras(grupos: PedidoComItens[][], agora: Date, arquivada: boole
         )
       : [];
 
+    // O mesmo pedido aparece em mais de um campo: usa um objeto só, pra ir uma
+    // vez só pro navegador.
+    const prontos = new Map(tentativas.map((t) => [t, serializar(t)]));
     return {
-      principal: serializar(principal),
-      tentativas: tentativas.map(serializar),
+      principal: prontos.get(principal)!,
+      tentativas: [...prontos.values()],
       status,
       etapa,
       motivoCancelamento,
       arquivada,
-      divergentes: divergentes.map(serializar),
+      divergentes: divergentes.map((t) => prontos.get(t)!),
     };
   });
 }

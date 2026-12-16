@@ -76,3 +76,21 @@ test("painel: inscrito estornado não conta como confirmado nem como devendo", (
   assert.equal(atleta.status, "estornado");
   assert.equal(atleta.principal.id, "b");
 });
+
+test("painel: o registro do Mercado Pago nunca vai pro navegador", () => {
+  const mercadopagoRaw = { payer: { email: "SEGREDO" } };
+  const compras = agruparPedidos(
+    [pedido("a", "pago", 1), pedido("b", "recusado", 1)].map((p) => ({
+      ...p, mercadopagoRaw, qrCodePix: "SEGREDO", qrCodePixBase64: "SEGREDO",
+    }))
+  );
+  const atletas = agruparPorAtleta([
+    {
+      id: "a", statusPagamento: "pago", nomeCompleto: "Atleta Teste", dataNascimento: new Date("2000-01-01"), email: "a@exemplo.invalid",
+      telefone: "62999990000", alturaCm: 180, pesoKg: 80, criadoEm: new Date(), dataPagamento: null, excluidoEm: null, mercadopagoRaw,
+    } as unknown as Parameters<typeof agruparPorAtleta>[0][number],
+  ]);
+  assert.equal(compras[0].tentativas.length, 2);
+  assert.equal(atletas.length, 1);
+  assert.doesNotMatch(JSON.stringify({ compras, atletas }), /SEGREDO|mercadopagoRaw/);
+});

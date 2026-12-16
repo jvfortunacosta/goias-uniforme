@@ -7,10 +7,10 @@ import { formatCents } from "@/lib/format";
 import { getConfiguracaoLoja, seletivaAbertaAgora, vendasEstaoAbertas } from "@/lib/loja";
 import { competenciaDoDia, hojeEmBrasilia, maiuscula, nomeDoMes } from "@/lib/mensalidades";
 import { resumoDoMes } from "@/lib/mensalidadesPainel";
-import { carregarPendencias } from "@/lib/pendencias";
+import { carregarPendencias, inscricoesAtuais } from "@/lib/pendencias";
 import { prisma } from "@/lib/prisma";
 import { agruparPorAtleta } from "@/lib/seletivaAtletas";
-import { EDICAO_ATUAL, filtroDaEdicao } from "@/lib/seletivaEvento";
+import { EDICAO_ATUAL } from "@/lib/seletivaEvento";
 import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
@@ -72,9 +72,7 @@ export default async function AdminInicioPage() {
           _sum: { valorTotalCents: true },
         })
       : null,
-    pode("seletiva")
-      ? prisma.inscricaoSeletiva.findMany({ where: { excluidoEm: null, ...filtroDaEdicao(EDICAO_ATUAL) } })
-      : null,
+    pode("seletiva") ? inscricoesAtuais() : null,
     pode("agenda")
       ? prisma.jogo.findFirst({ where: { ativo: true, dataHora: { gte: new Date() } }, orderBy: { dataHora: "asc" } })
       : null,
