@@ -17,8 +17,7 @@ export type JogoFormData = {
   ativo: boolean;
 };
 
-const VAZIO: JogoFormData = {
-  temporada: "2026",
+const VAZIO: Omit<JogoFormData, "temporada"> = {
   adversario: "",
   dataHora: "",
   local: "",
@@ -28,13 +27,31 @@ const VAZIO: JogoFormData = {
   ativo: true,
 };
 
-export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
+export function JogoAdminForm({
+  jogoInicial,
+  temporadas,
+  temporadaAtual,
+}: {
+  jogoInicial?: JogoFormData;
+  temporadas: string[];
+  temporadaAtual: string;
+}) {
   const router = useRouter();
   const editando = Boolean(jogoInicial?.id);
 
-  const [form, setForm] = useState<JogoFormData>(jogoInicial ?? VAZIO);
+  const [form, setForm] = useState<JogoFormData>(jogoInicial ?? { ...VAZIO, temporada: temporadaAtual });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  // Num jogo novo, a temporada acompanha o ano da data. Dá pra trocar depois.
+  function mudarData(dataHora: string) {
+    const ano = dataHora.slice(0, 4);
+    setForm((f) => ({
+      ...f,
+      dataHora,
+      temporada: !editando && temporadas.includes(ano) ? ano : f.temporada,
+    }));
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -80,8 +97,9 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
             value={form.temporada}
             onChange={(e) => setForm((f) => ({ ...f, temporada: e.target.value }))}
           >
-            <option value="2026">2026</option>
-            <option value="2025">2025</option>
+            {temporadas.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
           </select>
         </div>
         <div>
@@ -91,7 +109,7 @@ export function JogoAdminForm({ jogoInicial }: { jogoInicial?: JogoFormData }) {
             type="datetime-local"
             className="min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
             value={form.dataHora}
-            onChange={(e) => setForm((f) => ({ ...f, dataHora: e.target.value }))}
+            onChange={(e) => mudarData(e.target.value)}
           />
         </div>
       </div>
