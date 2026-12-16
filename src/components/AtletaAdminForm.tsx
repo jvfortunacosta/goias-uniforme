@@ -8,7 +8,7 @@ import { CAMPOS_TEXTO, type AtletaFormData, type Campo } from "@/lib/atletaFormC
 import { formatarCpf, formatarTelefone } from "@/lib/contato";
 import { enviarJson } from "@/lib/enviarJson";
 import { centavosDe, formatCents } from "@/lib/format";
-import { ehMenor, maiuscula, mesEAno } from "@/lib/mensalidades";
+import { competenciaDoDia, ehMenor, maiuscula, mesEAno } from "@/lib/mensalidades";
 
 export function AtletaAdminForm({
   id,
@@ -35,6 +35,14 @@ export function AtletaAdminForm({
 
   const menor = ehMenor({ dataNascimento: form.dataNascimento || null }, hoje);
   const comResponsavel = menor || outroPaga;
+
+  // O mais usado vem primeiro. Os meses que já passaram ficam no fim, do mais
+  // recente pro mais antigo, pra quem entrou antes do cadastro.
+  const atual = competenciaDoDia(hoje);
+  const gruposDeMeses = [
+    { rotulo: "Este mês e os próximos", meses: meses.filter((m) => m >= atual) },
+    { rotulo: "Meses anteriores", meses: meses.filter((m) => m < atual).reverse() },
+  ].filter((g) => g.meses.length > 0);
 
   const mudar = (campo: Campo, valor: string) => {
     setForm((f) => ({ ...f, [campo]: valor }));
@@ -214,10 +222,14 @@ export function AtletaAdminForm({
               onChange={(e) => mudar("cobrarDesde", e.target.value)}
               className={campoTexto}
             >
-              {meses.map((m) => (
-                <option key={m} value={m}>
-                  {maiuscula(mesEAno(m))}
-                </option>
+              {gruposDeMeses.map((g) => (
+                <optgroup key={g.rotulo} label={g.rotulo}>
+                  {g.meses.map((m) => (
+                    <option key={m} value={m}>
+                      {maiuscula(mesEAno(m))}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
             {erros.cobrarDesde && <p className="mt-1 text-sm text-red-700">{erros.cobrarDesde}</p>}
