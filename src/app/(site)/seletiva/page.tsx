@@ -38,8 +38,8 @@ async function carregarRetorno(params: SearchParams): Promise<RetornoCheckout | 
   };
 }
 
-export default async function SeletivaPage({ searchParams }: { searchParams: SearchParams }) {
-  const [retorno, config] = await Promise.all([carregarRetorno(searchParams), getConfiguracaoLoja()]);
+export default async function SeletivaPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const [retorno, config] = await Promise.all([carregarRetorno(await searchParams), getConfiguracaoLoja()]);
   const aberta = seletivaAbertaAgora(config);
   // Quem volta do Mercado Pago com pagamento aprovado ou em análise ainda vê
   // o status, mesmo depois das inscrições fecharem.
