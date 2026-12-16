@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatCents } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/constants";
+import { pixParaPagar } from "@/lib/pixPendente";
 import { CarrinhoPedidoPago } from "@/components/CarrinhoPedidoPago";
+import { CodigoPix } from "@/components/CodigoPix";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +22,7 @@ export default async function PedidoPage({
       id: true,
       statusPedido: true,
       linkPagamento: true,
-      qrCodePix: true,
-      qrCodePixBase64: true,
+      mercadopagoRaw: true,
       itensCents: true,
       freteCents: true,
       freteServico: true,
@@ -41,6 +42,9 @@ export default async function PedidoPage({
   });
 
   if (!pedido) notFound();
+
+  const esperandoPix = pedido.statusPedido === "aguardando_pix";
+  const pix = esperandoPix ? pixParaPagar(pedido.mercadopagoRaw) : null;
 
   return (
     <div className="mx-auto max-w-xl px-4 py-10">
@@ -66,37 +70,46 @@ export default async function PedidoPage({
         </div>
       )}
 
-      {pedido.statusPedido === "aguardando_pix" && pedido.qrCodePixBase64 && (
+      {pix && (
         <div className="mt-6 rounded-lg border border-slate-200 bg-white p-6 text-center">
-          <p className="mb-4 font-medium">Escaneie o QR Code para pagar via Pix</p>
-          <Image
-            src={`data:image/png;base64,${pedido.qrCodePixBase64}`}
-            alt="QR Code Pix"
-            width={240}
-            height={240}
-            className="mx-auto"
-            unoptimized
-          />
-          {pedido.qrCodePix && (
-            <div className="mt-4">
-              <p className="mb-1 text-sm text-slate-500">
-                Ou copie o código Pix:
-              </p>
-              <textarea
-                readOnly
-                value={pedido.qrCodePix}
-                className="w-full resize-none rounded-md border border-slate-300 p-2 text-xs"
-                rows={3}
-                onFocus={(e) => e.currentTarget.select()}
-              />
-            </div>
+          <p className="mb-4 font-medium">
+            {pix.imagemBase64
+              ? "Escaneie o QR Code para pagar via Pix"
+              : "Pague com o código Pix no app do seu banco"}
+          </p>
+          {pix.imagemBase64 && (
+            <Image
+              src={`data:image/png;base64,${pix.imagemBase64}`}
+              alt="QR Code Pix"
+              width={240}
+              height={240}
+              className="mx-auto"
+              unoptimized
+            />
           )}
+          <CodigoPix codigo={pix.codigo} />
           <Link
             href={`/pedido/${pedido.id}`}
-            className="mt-4 inline-block text-sm font-medium text-forest-700 hover:underline"
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-forest-700 hover:underline"
           >
             Já paguei, atualizar status
           </Link>
+        </div>
+      )}
+
+      {esperandoPix && !pix && pedido.linkPagamento && (
+        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-6 text-center">
+          <p className="font-medium">O código Pix deste pedido não vale mais.</p>
+          <p className="mb-4 mt-1 text-sm text-slate-600">
+            Se você ainda não pagou, gere outro no Mercado Pago. Se já pagou, é só esperar
+            a confirmação por e-mail.
+          </p>
+          <a
+            href={pedido.linkPagamento}
+            className="inline-block rounded-md bg-forest-700 px-5 py-2.5 font-heading font-bold uppercase tracking-wide text-white transition hover:bg-forest-800"
+          >
+            Pagar agora
+          </a>
         </div>
       )}
 
