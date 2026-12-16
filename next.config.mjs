@@ -34,6 +34,8 @@ const csp = [
 const nextConfig = {
   // Não anunciar a tecnologia do servidor (x-powered-by: Next.js).
   poweredByHeader: false,
+  // A raiz é esta pasta, mesmo que exista outro package-lock.json acima dela.
+  outputFileTracingRoot: import.meta.dirname,
   images: {
     // Imagens de produto vêm do bucket público do Cloudflare R2 (domínio variável
     // conforme o bucket configurado) ou de /public em desenvolvimento local.
