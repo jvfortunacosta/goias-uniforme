@@ -5,6 +5,14 @@ import { formatCents, itemDescricao, escapeHtml } from "./format";
 
 type PedidoComItens = Pedido & { itens: ItemPedido[] };
 
+// Este e-mail sai antes de qualquer pagamento, pra um endereço que ninguém
+// conferiu. Por isso leva só o primeiro nome, sem nada que possa virar link ou
+// recado de quem digitou.
+function saudacao(nome: string) {
+  const primeiro = nome.trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, "").slice(0, 30);
+  return primeiro ? `Olá ${escapeHtml(primeiro)}, seu` : "Seu";
+}
+
 export async function sendOrderCreatedEmail(pedido: PedidoComItens) {
   const resend = getResend();
   if (!resend) {
@@ -22,7 +30,7 @@ export async function sendOrderCreatedEmail(pedido: PedidoComItens) {
     subject: `Pedido recebido, Goiás F.A. #${pedido.id.slice(0, 8)}`,
     html: `
       <h1>Recebemos seu pedido!</h1>
-      <p>Olá ${escapeHtml(pedido.clienteNome)}, seu pedido foi registrado com sucesso.</p>
+      <p>${saudacao(pedido.clienteNome)} pedido foi registrado com sucesso.</p>
       ${linkPagamento}
       <ul>
         ${pedido.itens

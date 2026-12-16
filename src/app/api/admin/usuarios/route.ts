@@ -5,12 +5,16 @@ import { senhaAdminSchema } from "@/lib/senhaSchema";
 import { prisma } from "@/lib/prisma";
 import { descreverAcesso, registrarAcao } from "@/lib/adminLog";
 import { SECOES_ADMIN } from "@/lib/constants";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 const CHAVES_VALIDAS = SECOES_ADMIN.map((s) => s.chave);
 
 export async function GET() {
+  const negado = await barrarApi("usuarios");
+  if (negado) return negado;
+
   const usuarios = await prisma.adminUser.findMany({
     orderBy: { criadoEm: "asc" },
     select: {
@@ -34,6 +38,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const negado = await barrarApi("usuarios");
+  if (negado) return negado;
+
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {

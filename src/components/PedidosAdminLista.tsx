@@ -99,7 +99,7 @@ function tomDaCompra(compra: CompraAgrupada) {
       pronto: "sucesso",
       entregue: "neutro",
       aguardando_pagamento: "neutro",
-      cancelado: compra.motivoCancelamento === "recusado" ? "erro" : "neutro",
+      cancelado: compra.motivoCancelamento === "expirado" ? "neutro" : "erro",
     } as const
   )[compra.etapa];
 }
@@ -672,6 +672,21 @@ function PainelPedido({ compra, aoFechar }: { compra: CompraAgrupada | null; aoF
             </p>
           )}
 
+          {compra.status === "estornado" && !compra.arquivada && (
+            <div role="note" className="rounded-lg border border-red-300 bg-red-50 p-3 text-red-900">
+              <p className="flex items-center gap-2 font-semibold">
+                <Icone nome="alerta" className="h-4 w-4" /> O dinheiro deste pedido foi devolvido
+              </p>
+              <p className="mt-1">
+                O Mercado Pago registrou uma devolução ou uma contestação no cartão.{" "}
+                {p.statusOperacional
+                  ? `Ele já estava em "${ROTULO_OPERACIONAL[p.statusOperacional as StatusOperacional] ?? p.statusOperacional}".`
+                  : "Ele ainda não tinha entrado em produção."}{" "}
+                Confira no Mercado Pago antes de produzir ou entregar. Depois de resolver, arquive o pedido.
+              </p>
+            </div>
+          )}
+
           {compra.divergentes.length > 0 && !compra.arquivada && (
             <div role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
               <p className="flex items-center gap-2 font-semibold">
@@ -801,8 +816,8 @@ function PainelPedido({ compra, aoFechar }: { compra: CompraAgrupada | null; aoF
                       <span className="tabular-nums text-slate-700">
                         {numeroPedido(t.numero)} · {formatarDataHora(t.dataCriacao)}
                       </span>
-                      <Selo tom={{ pago: "sucesso", pendente: "neutro", recusado: "erro" }[statusCompra(t.statusPedido)] as "sucesso" | "neutro" | "erro"}>
-                        {{ pago: "Pago", pendente: "Não pago", recusado: "Recusado" }[statusCompra(t.statusPedido)]}
+                      <Selo tom={({ pago: "sucesso", pendente: "neutro", recusado: "erro", estornado: "erro" } as const)[statusCompra(t.statusPedido)]}>
+                        {{ pago: "Pago", pendente: "Não pago", recusado: "Recusado", estornado: "Estornado" }[statusCompra(t.statusPedido)]}
                       </Selo>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-600">

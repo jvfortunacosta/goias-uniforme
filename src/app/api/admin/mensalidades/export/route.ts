@@ -3,10 +3,14 @@ import { celulaCsv } from "@/lib/csv";
 import { formatCents } from "@/lib/format";
 import { competenciaDoDia, competenciaValida, diaCompleto, hojeEmBrasilia, rotuloForma } from "@/lib/mensalidades";
 import { carregarMes } from "@/lib/mensalidadesPainel";
+import { barrarApi } from "@/lib/sessao";
 
 const SITUACAO = { paga: "Paga", isenta: "Isenta", atrasada: "Atrasada", a_vencer: "A vencer" };
 
 export async function GET(req: NextRequest) {
+  const negado = await barrarApi("mensalidades");
+  if (negado) return negado;
+
   const hoje = hojeEmBrasilia();
   const pedido = req.nextUrl.searchParams.get("mes");
   const mes = competenciaValida(pedido) ? pedido : competenciaDoDia(hoje);

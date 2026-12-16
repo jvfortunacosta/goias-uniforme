@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { registrarAcao } from "@/lib/adminLog";
 import { numeroPedido, ROTULO_OPERACIONAL } from "@/lib/pedidosAgrupados";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,9 @@ const ANTERIORES: Record<"em_producao" | "pronto", (string | null)[]> = {
 
 // Move vários pedidos pagos de uma vez pra "Em produção" ou "Pronto".
 export async function PUT(req: NextRequest) {
+  const negado = await barrarApi("pedidos");
+  if (negado) return negado;
+
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });

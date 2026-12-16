@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { registrarAcao } from "@/lib/adminLog";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,9 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const negado = await barrarApi("noticias");
+  if (negado) return negado;
+
   const { id } = await params;
   const noticia = await prisma.noticia.findUnique({ where: { id } });
   if (!noticia) {
@@ -30,6 +34,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const negado = await barrarApi("noticias");
+  if (negado) return negado;
+
   const { id } = await params;
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
@@ -55,6 +62,9 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const negado = await barrarApi("noticias");
+  if (negado) return negado;
+
   const { id } = await params;
   const removida = await prisma.noticia.delete({ where: { id } });
   await registrarAcao("noticia.excluir", `Excluiu a notícia "${removida.titulo}"`);

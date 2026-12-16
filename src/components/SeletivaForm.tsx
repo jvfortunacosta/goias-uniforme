@@ -59,7 +59,7 @@ const FORM_VAZIO: FormState = {
 
 type Etapa =
   | { tipo: "formulario" }
-  | { tipo: "pagamento"; inscricaoId: string; valorCents: number; email: string }
+  | { tipo: "pagamento"; inscricaoId: string; valorCents: number; email?: string }
   | { tipo: "pix"; qrCode: string; qrCodeBase64: string }
   | { tipo: "processando" }
   | { tipo: "sucesso" };
@@ -69,7 +69,6 @@ type Etapa =
 export type RetornoCheckout = {
   inscricaoId: string;
   valorCents: number;
-  email: string;
   situacao: "pago" | "pendente" | "recusado" | "nao_pago";
 };
 
@@ -81,7 +80,6 @@ function etapaInicial(retorno?: RetornoCheckout): Etapa {
     tipo: "pagamento",
     inscricaoId: retorno.inscricaoId,
     valorCents: retorno.valorCents,
-    email: retorno.email,
   };
 }
 
@@ -117,9 +115,10 @@ function BrickPagamento({
 }: {
   inscricaoId: string;
   valorCents: number;
-  email: string;
+  /** Vazio na volta do Mercado Pago: aí o próprio formulário pede. */
+  email?: string;
   aoMudarEtapa: (etapa: Etapa) => void;
-  aoRecusarCartao: () => void;
+  aoRecusarCartao: (aviso?: string) => void;
 }) {
   garantirMercadoPagoInicializado();
 
@@ -127,7 +126,7 @@ function BrickPagamento({
   callbacks.current = { aoMudarEtapa, aoRecusarCartao };
 
   const initialization = useMemo(
-    () => ({ amount: valorCents / 100, payer: { email } }),
+    () => ({ amount: valorCents / 100, ...(email ? { payer: { email } } : {}) }),
     [valorCents, email]
   );
 
@@ -141,6 +140,7 @@ function BrickPagamento({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 429) callbacks.current.aoRecusarCartao(data.error);
         throw new Error(data.error ?? "Pagamento recusado.");
       }
       if (data.status === "approved") {
@@ -283,6 +283,7 @@ export function SeletivaForm({ retorno }: { retorno?: RetornoCheckout }) {
   const [enviando, setEnviando] = useState(false);
   const [etapa, setEtapa] = useState<Etapa>(() => etapaInicial(retorno));
   const [cartaoRecusado, setCartaoRecusado] = useState(retorno?.situacao === "recusado");
+  const [avisoLimite, setAvisoLimite] = useState<string | null>(null);
   const [gerandoLink, setGerandoLink] = useState(false);
   const [erroLink, setErroLink] = useState<string | null>(null);
   const topoRef = useRef<HTMLDivElement>(null);
@@ -494,11 +495,17 @@ export function SeletivaForm({ retorno }: { retorno?: RetornoCheckout }) {
         </div>
         {cartaoRecusado && (
           <div className="mb-4 animate-fade-in rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            <p className="font-semibold">O cartão não foi aprovado.</p>
-            <p className="mt-1">
-              Pague com Pix aqui embaixo ou use o botão abaixo pra pagar com cartão direto
-              no site do Mercado Pago, que costuma aprovar com mais facilidade.
-            </p>
+            {avisoLimite ? (
+              <p className="font-semibold">{avisoLimite}</p>
+            ) : (
+              <>
+                <p className="font-semibold">O cartão não foi aprovado.</p>
+                <p className="mt-1">
+                  Pague com Pix aqui embaixo ou use o botão abaixo pra pagar com cartão direto
+                  no site do Mercado Pago, que costuma aprovar com mais facilidade.
+                </p>
+              </>
+            )}
           </div>
         )}
 
@@ -507,7 +514,10 @@ export function SeletivaForm({ retorno }: { retorno?: RetornoCheckout }) {
           valorCents={etapa.valorCents}
           email={etapa.email}
           aoMudarEtapa={setEtapa}
-          aoRecusarCartao={() => setCartaoRecusado(true)}
+          aoRecusarCartao={(aviso) => {
+            setCartaoRecusado(true);
+            setAvisoLimite(aviso ?? null);
+          }}
         />
 
         <div

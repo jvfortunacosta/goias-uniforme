@@ -3,15 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { formatDataHora } from "@/lib/format";
 import { SECOES_ADMIN } from "@/lib/constants";
 import { AdminDeleteButton } from "@/components/AdminDeleteButton";
-import { getAdminSession } from "@/lib/auth";
+import { exigirPagina } from "@/lib/sessao";
 import { botaoPrimario, CabecalhoPagina, Selo, tituloSecao } from "@/components/AdminUi";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminUsuariosPage() {
-  const [usuarios, session, acoes] = await Promise.all([
+  const session = await exigirPagina("usuarios");
+  const [usuarios, acoes] = await Promise.all([
     prisma.adminUser.findMany({ orderBy: { criadoEm: "asc" } }),
-    getAdminSession(),
     prisma.adminLog.findMany({ orderBy: { criadoEm: "desc" }, take: 50 }),
   ]);
 
@@ -37,7 +37,7 @@ export default async function AdminUsuariosPage() {
             <div className="min-w-0 flex-1 basis-full sm:basis-0">
               <p className="font-medium text-painel-tinta">
                 {usuario.nome}
-                {session?.sub === usuario.id && <span className="ml-2 text-xs font-normal text-painel-suave">(você)</span>}
+                {session.sub === usuario.id && <span className="ml-2 text-xs font-normal text-painel-suave">(você)</span>}
               </p>
               <p className="truncate text-sm text-painel-suave">{usuario.email}</p>
               <div className="mt-1.5 flex flex-wrap gap-1">
@@ -73,7 +73,7 @@ export default async function AdminUsuariosPage() {
               >
                 Editar <span className="sr-only">{usuario.nome}</span>
               </Link>
-              {session?.sub !== usuario.id && (
+              {session.sub !== usuario.id && (
                 <AdminDeleteButton
                   url={`/api/admin/usuarios/${usuario.id}`}
                   confirmMessage={`Excluir o usuário "${usuario.nome}"?`}

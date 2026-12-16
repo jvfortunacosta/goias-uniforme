@@ -2,6 +2,7 @@ import { SeletivaForm, type RetornoCheckout } from "@/components/SeletivaForm";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getConfiguracaoLoja, seletivaAbertaAgora } from "@/lib/loja";
+import { mpPayment } from "@/lib/mercadopago";
 import { formatCents } from "@/lib/format";
 import { EDICAO_ATUAL as edicao } from "@/lib/seletivaEvento";
 
@@ -11,31 +12,42 @@ type SearchParams = {
   external_reference?: string;
   status?: string;
   collection_status?: string;
+  payment_id?: string;
 };
 
 // Quando o cliente paga pelo link do Mercado Pago, ele volta pra cá com o id
-// da inscrição em external_reference e o resultado em status.
+// da inscrição em external_reference e o resultado em status. Qualquer pessoa
+// pode montar esse endereço, então "confirmada" só aparece se o banco ou o
+// próprio Mercado Pago disserem que foi paga.
 async function carregarRetorno(params: SearchParams): Promise<RetornoCheckout | undefined> {
-  if (!params.external_reference) return undefined;
+  if (typeof params.external_reference !== "string") return undefined;
 
   const inscricao = await prisma.inscricaoSeletiva.findUnique({
     where: { id: params.external_reference },
-    select: { id: true, valorCents: true, email: true, statusPagamento: true },
+    select: { id: true, valorCents: true, statusPagamento: true },
   });
-  if (!inscricao) return undefined;
+  if (!inscricao || inscricao.statusPagamento === "estornado") return undefined;
 
   const status = params.status ?? params.collection_status;
   let situacao: RetornoCheckout["situacao"] = "nao_pago";
-  if (inscricao.statusPagamento === "pago" || status === "approved") situacao = "pago";
-  else if (status === "pending" || status === "in_process") situacao = "pendente";
+  if (inscricao.statusPagamento === "pago") situacao = "pago";
+  else if (status === "approved") {
+    situacao = (await aprovadoNoMercadoPago(params.payment_id, inscricao.id)) ? "pago" : "pendente";
+  } else if (status === "pending" || status === "in_process") situacao = "pendente";
   else if (status === "rejected") situacao = "recusado";
 
-  return {
-    inscricaoId: inscricao.id,
-    valorCents: inscricao.valorCents,
-    email: inscricao.email,
-    situacao,
-  };
+  return { inscricaoId: inscricao.id, valorCents: inscricao.valorCents, situacao };
+}
+
+// O cliente costuma voltar segundos antes do aviso automático chegar.
+async function aprovadoNoMercadoPago(pagamentoId: unknown, inscricaoId: string) {
+  if (typeof pagamentoId !== "string" || !/^\d{5,20}$/.test(pagamentoId)) return false;
+  try {
+    const pagamento = await mpPayment.get({ id: pagamentoId });
+    return pagamento.status === "approved" && pagamento.external_reference === inscricaoId;
+  } catch {
+    return false;
+  }
 }
 
 export default async function SeletivaPage({ searchParams }: { searchParams: Promise<SearchParams> }) {

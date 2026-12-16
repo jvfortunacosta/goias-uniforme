@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { CabecalhoPagina, cartao, EstadoVazio } from "@/components/AdminUi";
 import { Icone, type NomeIcone } from "@/components/Icone";
 import { secoesPermitidas } from "@/lib/adminAcesso";
-import { getAdminSession, temPermissao } from "@/lib/auth";
+import { temPermissao } from "@/lib/auth";
 import { formatCents } from "@/lib/format";
 import { getConfiguracaoLoja, seletivaAbertaAgora, vendasEstaoAbertas } from "@/lib/loja";
 import { competenciaDoDia, hojeEmBrasilia, maiuscula, nomeDoMes } from "@/lib/mensalidades";
@@ -12,6 +11,7 @@ import { carregarPendencias } from "@/lib/pendencias";
 import { prisma } from "@/lib/prisma";
 import { agruparPorAtleta } from "@/lib/seletivaAtletas";
 import { EDICAO_ATUAL, filtroDaEdicao } from "@/lib/seletivaEvento";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -53,8 +53,7 @@ function tempoParado(desde: Date | null) {
 }
 
 export default async function AdminInicioPage() {
-  const session = await getAdminSession();
-  if (!session) redirect("/admin/login");
+  const session = await exigirPagina("");
 
   const pode = (secao: string) => temPermissao(session, secao);
   const secoes = secoesPermitidas(session.isMaster, session.permissoes);
@@ -101,6 +100,16 @@ export default async function AdminInicioPage() {
       detalhe: tempoParado(pedidos.maisAntigo),
       acao: "Ver pedidos",
       href: "/admin/pedidos",
+    });
+  }
+  if (pendencias.estornados > 0) {
+    tarefas.push({
+      icone: "loja",
+      tom: "erro",
+      titulo: plural(pendencias.estornados, "pedido com o dinheiro devolvido", "pedidos com o dinheiro devolvido"),
+      detalhe: "Confira antes de produzir ou entregar. Some daqui quando for arquivado.",
+      acao: "Conferir",
+      href: "/admin/pedidos?aba=cancelado",
     });
   }
   if (pendencias.seletiva > 0) {

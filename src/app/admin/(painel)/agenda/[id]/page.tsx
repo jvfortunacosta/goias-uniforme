@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { JogoAdminForm } from "@/components/JogoAdminForm";
 import { toDatetimeLocalValue } from "@/lib/format";
 import { CabecalhoPagina } from "@/components/AdminUi";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ export default async function EditarJogoPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await exigirPagina("agenda");
   const { id } = await params;
   const jogo = await prisma.jogo.findUnique({ where: { id } });
 

@@ -6,6 +6,7 @@ import { linkWhatsAppCom } from "@/lib/contato";
 import { hojeEmBrasilia, listarFaltas, mensagemWhatsApp, nomeDoMes, pagadorConhecido, pagadorDe, pendenciasDoCadastro } from "@/lib/mensalidades";
 import { emailDeCobranca, enviarEmail } from "@/lib/mensalidadesEmail";
 import { comErrosTratados, erro, nomeDeQuemFez } from "@/lib/respostaCobranca";
+import { barrarApi } from "@/lib/sessao";
 
 export const maxDuration = 60;
 
@@ -14,6 +15,9 @@ const schema = z.object({ canal: z.enum(["preparar", "email", "whatsapp"]) });
 // preparar: cria os links e devolve a mensagem pronta, sem mandar nada.
 // email: envia. whatsapp: só anota que a equipe abriu a conversa.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const negado = await barrarApi("atletas");
+  if (negado) return negado;
+
   const { id } = await params;
   const dados = schema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Dados inválidos.");

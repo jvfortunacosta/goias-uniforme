@@ -2,73 +2,45 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { signAdminToken, ADMIN_COOKIE } from "@/lib/auth";
-import { limitarPorIp } from "@/lib/rateLimit";
+import { ADMIN_COOKIE, DURACAO_SESSAO_SEGUNDOS } from "@/lib/auth";
+import { LIMITES, limitePorIp } from "@/lib/limites";
 import { HASH_SEM_USUARIO, MENSAGEM_LOGIN_FALHOU } from "@/lib/loginSeguro";
+import { abrirSessao } from "@/lib/sessao";
+import { registrarEntrada, reservarTentativa } from "@/lib/tentativasLogin";
 
 const bodySchema = z.object({
-  email: z.string().email(),
-  senha: z.string().min(1),
+  email: z.string().email().max(254),
+  senha: z.string().min(1).max(200),
 });
 
-const LIMITE_TENTATIVAS = 5;
-const DURACAO_BLOQUEIO_MS = 15 * 60 * 1000;
-
 export async function POST(req: NextRequest) {
-  if (!limitarPorIp(req, "admin-login", 20, 15 * 60 * 1000)) {
-    return NextResponse.json(
-      { error: "Muitas tentativas. Aguarde alguns minutos e tente de novo." },
-      { status: 429 }
-    );
-  }
-
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   }
 
+  if (!(await limitePorIp(LIMITES.loginPorIp, req))) {
+    return NextResponse.json(
+      { error: "Muitas tentativas. Aguarde alguns minutos e tente de novo." },
+      { status: 429 }
+    );
+  }
+
   const { email, senha } = parsed.data;
   const usuario = await prisma.adminUser.findUnique({ where: { email } });
+  const podeTentar = usuario ? await reservarTentativa(usuario.id) : false;
 
-  // Compara sempre (com o hash de mentira se o e-mail não existe), antes de
-  // olhar o bloqueio, pra o tempo de resposta não denunciar nada.
+  // Compara sempre (com o hash de mentira se o e-mail não existe), mesmo com a
+  // conta bloqueada, pra o tempo de resposta não denunciar nada.
   const senhaValida = await bcrypt.compare(senha, usuario?.senhaHash ?? HASH_SEM_USUARIO);
 
-  if (usuario?.bloqueadoAte && usuario.bloqueadoAte > new Date()) {
+  if (!usuario || !podeTentar || !senhaValida) {
     return NextResponse.json({ error: MENSAGEM_LOGIN_FALHOU }, { status: 401 });
   }
 
-  if (!usuario || !senhaValida) {
-    if (usuario) {
-      const tentativas = usuario.tentativasFalhas + 1;
-      await prisma.adminUser.update({
-        where: { id: usuario.id },
-        data: {
-          tentativasFalhas: tentativas,
-          bloqueadoAte:
-            tentativas >= LIMITE_TENTATIVAS
-              ? new Date(Date.now() + DURACAO_BLOQUEIO_MS)
-              : null,
-        },
-      });
-    }
-    return NextResponse.json({ error: MENSAGEM_LOGIN_FALHOU }, { status: 401 });
-  }
-
-  // Login certo: zera as tentativas e guarda o último acesso.
-  await prisma.adminUser.update({
-    where: { id: usuario.id },
-    data: { tentativasFalhas: 0, bloqueadoAte: null, ultimoAcessoEm: new Date() },
-  });
-
-  const token = await signAdminToken({
-    sub: usuario.id,
-    email: usuario.email,
-    nome: usuario.nome,
-    isMaster: usuario.isMaster,
-    permissoes: usuario.permissoes,
-  });
+  await registrarEntrada(usuario.id);
+  const token = await abrirSessao(usuario);
 
   const res = NextResponse.json({
     ok: true,
@@ -79,7 +51,7 @@ export async function POST(req: NextRequest) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: DURACAO_SESSAO_SEGUNDOS,
   });
   return res;
 }

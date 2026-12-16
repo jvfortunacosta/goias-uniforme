@@ -3,6 +3,7 @@ import { Icone } from "@/components/Icone";
 import { BotaoImprimir } from "@/components/BotaoImprimir";
 import { carregarItensProducao, numeroPedido, ordemTamanho, resumirPorProduto } from "@/lib/producao";
 import { botaoSecundario, CabecalhoPagina, FaixaResumo, tituloSecao } from "@/components/AdminUi";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ function LinkPedido({ id, numero, bloco = false }: { id: string; numero: number;
 }
 
 export default async function ProducaoPage() {
+  await exigirPagina("producao");
   const itens = await carregarItensProducao();
   const porProduto = resumirPorProduto(itens);
   const totalGeral = itens.length;

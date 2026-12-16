@@ -8,6 +8,7 @@ import { SeletivaAdminLista } from "@/components/SeletivaAdminLista";
 import { getConfiguracaoLoja, seletivaAbertaAgora } from "@/lib/loja";
 import { agruparPorAtleta, contarPorStatus } from "@/lib/seletivaAtletas";
 import { EDICAO_ATUAL, EDICOES_SELETIVA, edicaoPorId, filtroDaEdicao } from "@/lib/seletivaEvento";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export default async function AdminSeletivaPage({
 }: {
   searchParams: Promise<{ status?: string; q?: string; ordem?: string; edicao?: string }>;
 }) {
+  await exigirPagina("seletiva");
   const { status, q, ordem, edicao: edicaoParam } = await searchParams;
   // Cada seletiva tem a sua lista; as anteriores continuam consultáveis.
   const edicao = edicaoPorId(edicaoParam);

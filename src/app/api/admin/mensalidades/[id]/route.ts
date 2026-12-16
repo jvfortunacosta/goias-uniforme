@@ -4,6 +4,7 @@ import { registrarAcao } from "@/lib/adminLog";
 import { atualizarValor, desfazerPagamento, isentar, voltarACobrar } from "@/lib/cobranca";
 import { mesEAno } from "@/lib/mensalidades";
 import { comErrosTratados, erro, nomeDeQuemFez } from "@/lib/respostaCobranca";
+import { barrarApi } from "@/lib/sessao";
 
 const ACOES = {
   isentar: { faz: isentar, log: "Isentou" },
@@ -15,6 +16,9 @@ const ACOES = {
 const schema = z.object({ acao: z.enum(["isentar", "voltar_a_cobrar", "atualizar_valor", "desfazer_pagamento"]) });
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const negado = await barrarApi("mensalidades");
+  if (negado) return negado;
+
   const { id } = await params;
   const dados = schema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Dados inválidos.");

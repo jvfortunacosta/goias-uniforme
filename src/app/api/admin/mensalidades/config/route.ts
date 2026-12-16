@@ -5,6 +5,7 @@ import { modoAsaas } from "@/lib/asaas";
 import { formatCents } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { comErrosTratados, erro } from "@/lib/respostaCobranca";
+import { barrarApi } from "@/lib/sessao";
 
 const schema = z.object({
   diaVencimento: z.number().int().min(1).max(28),
@@ -21,6 +22,9 @@ const schema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
+  const negado = await barrarApi("mensalidades");
+  if (negado) return negado;
+
   const dados = schema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Confira os valores: cada um precisa ser de pelo menos R$ 5,00.");
   const { planos, ...config } = dados.data;

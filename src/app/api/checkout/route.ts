@@ -6,32 +6,33 @@ import { calcularFrete } from "@/lib/melhorenvio";
 import { getConfiguracaoLoja, vendasEstaoAbertas } from "@/lib/loja";
 import { isValidCpf } from "@/lib/format";
 import { sendOrderCreatedEmail } from "@/lib/email";
+import { caixaDeEmail, dentroDoLimite, LIMITES, limitePorIp } from "@/lib/limites";
 
 const itemSchema = z.object({
   produtoId: z.number().int(),
-  tamanho: z.string().nullable().optional(),
-  cor: z.string().nullable().optional(),
+  tamanho: z.string().max(40).nullable().optional(),
+  cor: z.string().max(40).nullable().optional(),
   nomePersonalizado: z.string().max(20).nullable().optional(),
   numeroPersonalizado: z.string().max(3).nullable().optional(),
 });
 
 const bodySchema = z.object({
   cliente: z.object({
-    nome: z.string().min(1),
-    cpf: z.string(),
-    email: z.string().email(),
-    telefone: z.string().min(8),
+    nome: z.string().min(1).max(100),
+    cpf: z.string().max(20),
+    email: z.string().email().max(254),
+    telefone: z.string().min(8).max(25),
   }),
   endereco: z.object({
-    cep: z.string().min(8),
-    logradouro: z.string().min(1),
-    numero: z.string().min(1),
-    complemento: z.string().nullable().optional(),
-    bairro: z.string().min(1),
-    cidade: z.string().min(1),
+    cep: z.string().min(8).max(10),
+    logradouro: z.string().min(1).max(150),
+    numero: z.string().min(1).max(20),
+    complemento: z.string().max(150).nullable().optional(),
+    bairro: z.string().min(1).max(100),
+    cidade: z.string().min(1).max(100),
     estado: z.string().length(2),
   }),
-  itens: z.array(itemSchema).min(1),
+  itens: z.array(itemSchema).min(1).max(60),
 });
 
 export async function POST(req: NextRequest) {
@@ -54,6 +55,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "As vendas deste lote estão encerradas." },
       { status: 403 }
+    );
+  }
+
+  // Cada pedido manda um e-mail pro endereço digitado: sem limite, a loja
+  // serviria pra encher a caixa de outra pessoa.
+  const dentro =
+    (await limitePorIp(LIMITES.pedidoPorIp, req)) &&
+    (await dentroDoLimite(LIMITES.pedidoPorEmail, caixaDeEmail(cliente.email)));
+  if (!dentro) {
+    return NextResponse.json(
+      { error: "Foram feitos muitos pedidos em pouco tempo. Espere uma hora e tente de novo, ou fale com a gente." },
+      { status: 429 }
     );
   }
 

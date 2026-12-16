@@ -7,9 +7,11 @@ export { formatarTelefone, linkWhatsApp, normalizarTelefone } from "./contato";
 // atleta aparece várias vezes no banco. Aqui as inscrições são agrupadas por
 // atleta só na leitura, sem alterar nenhum registro.
 
-export type StatusAtleta = "pago" | "pendente" | "recusado";
+export type StatusAtleta = "pago" | "estornado" | "pendente" | "recusado";
 
-const PRIORIDADE: Record<string, number> = { pago: 3, pendente: 2, recusado: 1 };
+// Quem teve o dinheiro devolvido não volta pra "aguardando pagamento" por causa
+// das tentativas antigas que ficaram sem pagar.
+const PRIORIDADE: Record<string, number> = { pago: 4, estornado: 3, pendente: 2, recusado: 1 };
 
 export function normalizarNome(nome: string) {
   return nome
@@ -38,7 +40,7 @@ export type InscricaoAtleta = Omit<
 };
 
 export type AtletaSeletiva = {
-  /** Inscrição usada para exibir os dados: a paga, ou a mais recente. */
+  /** Inscrição usada para exibir os dados: a paga, a estornada, ou a mais recente. */
   principal: InscricaoAtleta;
   /** Todas as inscrições do atleta, da mais recente para a mais antiga. */
   tentativas: InscricaoAtleta[];
@@ -126,7 +128,9 @@ export function agruparPorAtleta(
   return [...grupos.values()].map((grupo) => {
     const tentativas = [...grupo].sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime());
     const principal =
-      tentativas.find((t) => t.statusPagamento === "pago") ?? tentativas[0];
+      tentativas.find((t) => t.statusPagamento === "pago") ??
+      tentativas.find((t) => t.statusPagamento === "estornado") ??
+      tentativas[0];
     const status = tentativas.reduce(
       (melhor, t) =>
         (PRIORIDADE[t.statusPagamento] ?? 0) > (PRIORIDADE[melhor] ?? 0)
@@ -151,5 +155,6 @@ export function contarPorStatus(atletas: AtletaSeletiva[]) {
     pago: atletas.filter((a) => a.status === "pago").length,
     pendente: atletas.filter((a) => a.status === "pendente").length,
     recusado: atletas.filter((a) => a.status === "recusado").length,
+    estornado: atletas.filter((a) => a.status === "estornado").length,
   };
 }

@@ -3,10 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { celulaCsv } from "@/lib/csv";
 import { formatCents, formatDataHora } from "@/lib/format";
 import { edicaoPorId, filtroDaEdicao } from "@/lib/seletivaEvento";
+import { barrarApi } from "@/lib/sessao";
 
-const STATUS_VALIDOS = ["pendente", "pago", "recusado"];
+const STATUS_VALIDOS = ["pendente", "pago", "recusado", "estornado"];
 
 export async function GET(req: NextRequest) {
+  const negado = await barrarApi("seletiva");
+  if (negado) return negado;
+
   const status = req.nextUrl.searchParams.get("status");
   const filtro = status && STATUS_VALIDOS.includes(status) ? status : undefined;
   const edicao = edicaoPorId(req.nextUrl.searchParams.get("edicao"));

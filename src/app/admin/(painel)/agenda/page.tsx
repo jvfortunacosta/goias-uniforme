@@ -3,10 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { formatDataHora } from "@/lib/format";
 import { AdminDeleteButton } from "@/components/AdminDeleteButton";
 import { botaoPrimario, CabecalhoPagina, Selo } from "@/components/AdminUi";
+import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAgendaPage() {
+  await exigirPagina("agenda");
   const jogos = await prisma.jogo.findMany({ orderBy: { dataHora: "desc" } });
   const agora = new Date();
 

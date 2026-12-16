@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { MENSAGEM_SELETIVA_ENCERRADA, seletivaEstaAberta } from "@/lib/loja";
+import { caixaDeEmail, dentroDoLimite, LIMITES, limitePorIp } from "@/lib/limites";
 import { EDICAO_ATUAL } from "@/lib/seletivaEvento";
 import {
   converterAlturaCm,
@@ -15,19 +16,19 @@ import {
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  nomeCompleto: z.string().min(1),
-  dataNascimento: z.string().min(1),
+  nomeCompleto: z.string().min(1).max(100),
+  dataNascimento: z.string().min(1).max(10),
   alturaCm: z.number().min(1),
   pesoKg: z.number().min(1),
-  cidade: z.string().min(1),
-  email: z.string().email(),
-  telefone: z.string().min(8),
+  cidade: z.string().min(1).max(100),
+  email: z.string().email().max(254),
+  telefone: z.string().min(8).max(25),
   conheceFutebolAmericano: z.boolean(),
   praticaEsporte: z.boolean(),
-  qualEsporte: z.string().nullable().optional(),
-  tempoPratica: z.string().nullable().optional(),
+  qualEsporte: z.string().max(200).nullable().optional(),
+  tempoPratica: z.string().max(200).nullable().optional(),
   indicadoPorAtleta: z.boolean(),
-  nomeIndicacao: z.string().nullable().optional(),
+  nomeIndicacao: z.string().max(100).nullable().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -57,6 +58,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: erroValidacao }, { status: 400 });
   }
   const alturaCm = converterAlturaCm(data.alturaCm)!;
+
+  const dentro =
+    (await limitePorIp(LIMITES.inscricaoPorIp, req)) &&
+    (await dentroDoLimite(LIMITES.inscricaoPorEmail, caixaDeEmail(data.email)));
+  if (!dentro) {
+    return NextResponse.json(
+      { error: "Foram feitas muitas inscrições em pouco tempo. Espere uma hora e tente de novo, ou fale com a gente." },
+      { status: 429 }
+    );
+  }
 
   const inscricao = await prisma.inscricaoSeletiva.create({
     data: {

@@ -1,21 +1,21 @@
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { PageTransition } from "@/components/PageTransition";
-import { getAdminSession } from "@/lib/auth";
 import { secoesPermitidas } from "@/lib/adminAcesso";
 import { carregarPendencias } from "@/lib/pendencias";
+import { exigirPagina } from "@/lib/sessao";
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
-  const session = await getAdminSession();
+  const session = await exigirPagina("");
   const pendencias = await carregarPendencias(
-    secoesPermitidas(session?.isMaster ?? false, session?.permissoes ?? []).join(",")
+    secoesPermitidas(session.isMaster, session.permissoes).join(",")
   );
 
   return (
     <div className="min-[900px]:pl-60 print:pl-0">
       <AdminSidebar
-        isMaster={session?.isMaster ?? false}
-        permissoes={session?.permissoes ?? []}
-        nome={session?.nome ?? ""}
+        isMaster={session.isMaster}
+        permissoes={session.permissoes}
+        nome={session.nome}
         contadores={{
           mensalidades: pendencias.mensalidades.atletas,
           pedidos: pendencias.pedidos.total,

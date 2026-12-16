@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { extrairYoutubeId } from "@/lib/format";
+import { barrarApi } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const negado = await barrarApi("videos");
+  if (negado) return negado;
+
   const videos = await prisma.video.findMany({ orderBy: { ordem: "asc" } });
   return NextResponse.json(videos);
 }
@@ -18,6 +22,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const negado = await barrarApi("videos");
+  if (negado) return negado;
+
   const json = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {

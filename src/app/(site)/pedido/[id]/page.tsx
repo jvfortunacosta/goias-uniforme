@@ -112,6 +112,13 @@ export default async function PedidoPage({
         </div>
       )}
 
+      {pedido.statusPedido === "estornado" && (
+        <div className="mt-6 rounded-lg border border-slate-300 bg-slate-50 p-4 text-slate-700">
+          O pagamento deste pedido foi devolvido, então ele não será enviado. Se não
+          esperava por isso, fale com a gente.
+        </div>
+      )}
+
       {pedido.statusPedido === "processando" && (
         <div className="mt-6 rounded-lg border border-slate-300 bg-slate-50 p-4 text-slate-700">
           Estamos confirmando seu pagamento. Isso pode levar alguns instantes.

@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { MENSAGEM_SELETIVA_ENCERRADA, seletivaEstaAberta } from "@/lib/loja";
+import { dentroDoLimite, LIMITES, limitePorIp } from "@/lib/limites";
 import { mpPreference } from "@/lib/mercadopago";
 import { dadosPagadorSeletiva, itemSeletiva } from "@/lib/seletivaPagamento";
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ inscricaoId: z.string().min(1) });
+const bodySchema = z.object({ inscricaoId: z.string().min(1).max(40) });
 
 // Alternativa ao pagamento direto no site: gera o link do checkout do próprio
 // Mercado Pago (o mesmo tipo de link que aprovou cartões recusados no Brick).
@@ -29,6 +30,16 @@ export async function POST(req: NextRequest) {
   }
   if (inscricao.statusPagamento === "pago") {
     return NextResponse.json({ error: "Esta inscrição já foi paga." }, { status: 409 });
+  }
+
+  const dentro =
+    (await limitePorIp(LIMITES.pagamentoPorIp, req)) &&
+    (await dentroDoLimite(LIMITES.linkPorInscricao, inscricao.id));
+  if (!dentro) {
+    return NextResponse.json(
+      { error: "Foram geradas muitas cobranças em pouco tempo. Espere uma hora e tente de novo." },
+      { status: 429 }
+    );
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
