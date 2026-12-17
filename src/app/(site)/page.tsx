@@ -8,6 +8,9 @@ import { EDICAO_ATUAL as seletiva } from "@/lib/seletivaEvento";
 
 export const dynamic = "force-dynamic";
 
+const botaoSecundarioTopo =
+  "rounded-md border border-chalk/50 bg-forest-900/40 px-4 py-3 text-center font-heading text-sm font-bold uppercase tracking-wide text-chalk backdrop-blur-sm transition hover:border-pitch hover:text-pitch sm:px-6";
+
 export default async function HomePage() {
   const agora = new Date();
 
@@ -30,6 +33,9 @@ export default async function HomePage() {
     }),
     seletivaEstaAberta(),
   ]);
+
+  // Com um atalho só, ele ocupa a linha inteira no celular.
+  const umAtalhoSo = Number(seletivaAberta) + Number(proximosJogos.length > 0) === 1;
 
   return (
     <div>
@@ -54,13 +60,26 @@ export default async function HomePage() {
           <p className="mt-4 max-w-lg text-lg text-chalk/70">
             Paixão, Força e Determinação.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          {/* No celular: Compre Agora na largura toda e os outros lado a lado. */}
+          <div className="mt-8 grid max-w-sm grid-cols-2 gap-3 sm:flex sm:max-w-none sm:flex-wrap">
             <Link
               href="/loja"
-              className="rounded-md bg-pitch px-6 py-3 font-heading text-sm font-bold uppercase tracking-wide text-forest-900 transition hover:bg-pitch-400"
+              className="col-span-2 rounded-md bg-pitch px-6 py-3 text-center font-heading text-sm font-bold uppercase tracking-wide text-forest-900 transition hover:bg-pitch-400"
             >
               Compre Agora
             </Link>
+            {/* Os outros caminhos só aparecem quando levam a algo: inscrições
+                abertas e jogo marcado. */}
+            {seletivaAberta && (
+              <Link href="/seletiva" className={`${botaoSecundarioTopo} ${umAtalhoSo ? "col-span-2" : ""}`}>
+                Seletiva
+              </Link>
+            )}
+            {proximosJogos.length > 0 && (
+              <Link href="/agenda" className={`${botaoSecundarioTopo} ${umAtalhoSo ? "col-span-2" : ""}`}>
+                Ver agenda
+              </Link>
+            )}
           </div>
         </div>
       </section>
