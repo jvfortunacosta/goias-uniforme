@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { YoutubeEmbed } from "@/components/YoutubeEmbed";
 import { HeroProdutos } from "@/components/HeroProdutos";
+import { NoticiasDestaque } from "@/components/NoticiasDestaque";
+import { VideosDestaque } from "@/components/VideosDestaque";
+import { FacaParte } from "@/components/FacaParte";
 import { formatDataHora } from "@/lib/format";
 import { seletivaEstaAberta } from "@/lib/loja";
-import { EDICAO_ATUAL as seletiva } from "@/lib/seletivaEvento";
+import { hojeEmBrasilia } from "@/lib/mensalidades";
+import { EDICAO_ATUAL as seletiva, diaCurto, diasAte } from "@/lib/seletivaEvento";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +39,8 @@ export default async function HomePage() {
 
   // Com um atalho só, ele ocupa a linha inteira no celular.
   const umAtalhoSo = Number(seletivaAberta) + Number(proximosJogos.length > 0) === 1;
+  // Contagem até o dia da seletiva; some depois que o dia passa.
+  const diasParaSeletiva = diasAte(seletiva.dia, hojeEmBrasilia(agora));
 
   return (
     <div>
@@ -87,8 +92,8 @@ export default async function HomePage() {
       {seletivaAberta && (
         <section className="border-b border-slate-200 bg-forest-700">
           <div className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
-            <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-              <div>
+            <div className="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-8">
+              <div className="min-w-0 sm:flex-1 sm:basis-[420px]">
                 <p className="font-heading text-xs font-bold uppercase tracking-[0.3em] text-pitch">
                   Inscrições abertas
                 </p>
@@ -100,9 +105,38 @@ export default async function HomePage() {
                 </p>
                 <p className="mt-3 max-w-xl text-sm text-chalk/70">{seletiva.publico}</p>
               </div>
+              {diasParaSeletiva >= 0 && (
+                <div className="flex items-center gap-3.5 rounded-xl border border-pitch/35 bg-forest-900/35 px-5 py-3 sm:flex-none sm:px-6">
+                  <p className="sr-only">
+                    {diasParaSeletiva === 0
+                      ? "A seletiva é hoje."
+                      : `${diasParaSeletiva === 1 ? "Falta 1 dia" : `Faltam ${diasParaSeletiva} dias`} para a seletiva.`}
+                  </p>
+                  {diasParaSeletiva === 0 ? (
+                    <span aria-hidden="true" className="font-display text-5xl uppercase leading-none text-pitch sm:text-6xl">
+                      É hoje
+                    </span>
+                  ) : (
+                    <>
+                      <span aria-hidden="true" className="font-display text-6xl leading-none text-pitch sm:text-7xl">
+                        {diasParaSeletiva}
+                      </span>
+                      <span aria-hidden="true" className="flex flex-col gap-0.5">
+                        <span className="font-heading text-xs font-bold uppercase tracking-[0.2em] text-chalk/70">
+                          {diasParaSeletiva === 1 ? "Falta" : "Faltam"}
+                        </span>
+                        <span className="font-heading text-lg font-bold uppercase leading-tight text-chalk sm:text-xl">
+                          {diasParaSeletiva === 1 ? "dia" : "dias"}
+                          <span className="sm:hidden"> para a seletiva</span>
+                        </span>
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
               <Link
                 href="/seletiva"
-                className="shrink-0 rounded-md bg-pitch px-6 py-3 font-heading text-sm font-bold uppercase tracking-wide text-forest-900 transition hover:bg-pitch-400"
+                className="rounded-md bg-pitch px-6 py-3.5 text-center font-heading text-sm font-bold uppercase tracking-wide text-forest-900 transition hover:bg-pitch-400 sm:flex-none"
               >
                 Inscreva-se Agora
               </Link>
@@ -120,42 +154,7 @@ export default async function HomePage() {
         {noticias.length === 0 ? (
           <p className="mt-4 text-slate-500">Novidades em breve.</p>
         ) : (
-          <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-3">
-            {noticias.map((noticia) => (
-              <article
-                key={noticia.id}
-                className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-md"
-              >
-                {noticia.imagemUrl && (
-                  <div className="h-64 w-full overflow-hidden bg-slate-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={noticia.imagemUrl}
-                      alt={noticia.titulo}
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                )}
-                <div className="p-4">
-                  <p className="text-xs text-slate-600">
-                    {noticia.publicadoEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
-                  </p>
-                  <h3 className="mt-1 font-heading font-bold uppercase tracking-wide text-forest-800">
-                    <Link
-                      href={`/noticias/${noticia.id}`}
-                      className="after:absolute after:inset-0 group-hover:text-forest-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-forest-500"
-                    >
-                      {noticia.titulo}
-                    </Link>
-                  </h3>
-                  <p className="mt-2 text-sm text-slate-600">{noticia.resumo}</p>
-                  <p aria-hidden="true" className="mt-3 text-sm font-medium text-forest-700">
-                    Ler notícia →
-                  </p>
-                </div>
-              </article>
-            ))}
-          </div>
+          <NoticiasDestaque noticias={noticias} />
         )}
       </section>
 
@@ -167,27 +166,17 @@ export default async function HomePage() {
           {videos.length === 0 ? (
             <p className="mt-4 text-slate-500">Vídeos em breve.</p>
           ) : (
-            <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {videos.map((video) => (
-                <div key={video.id}>
-                  <YoutubeEmbed youtubeId={video.youtubeId} titulo={video.titulo} />
-                  <p className="mt-2 text-sm font-medium text-slate-700">
-                    {video.titulo}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <VideosDestaque videos={videos.map((v) => ({ id: v.id, youtubeId: v.youtubeId, titulo: v.titulo }))} />
           )}
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-14">
-        <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-forest-700">
-          Próximos jogos
-        </h2>
-        {proximosJogos.length === 0 ? (
-          <p className="mt-4 text-slate-500">Nenhum jogo agendado no momento.</p>
-        ) : (
+      {/* Na entressafra, sem jogo marcado, a seção some e volta sozinha. */}
+      {proximosJogos.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 py-14">
+          <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-forest-700">
+            Próximos jogos
+          </h2>
           <div className="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
             {proximosJogos.map((jogo) => (
               <div
@@ -206,25 +195,14 @@ export default async function HomePage() {
               </div>
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      <section className="bg-forest-800">
-        <div className="mx-auto max-w-6xl px-4 py-14 text-center">
-          <h2 className="font-display text-3xl uppercase text-chalk">
-            Vista as cores do Goiás F.A.
-          </h2>
-          <p className="mt-2 text-chalk/70">
-            Confira os uniformes oficiais na nossa loja.
-          </p>
-          <Link
-            href="/loja"
-            className="mt-6 inline-block rounded-md bg-pitch px-6 py-3 font-heading text-sm font-bold uppercase tracking-wide text-forest-900 transition hover:bg-pitch-400"
-          >
-            Ir para a loja
-          </Link>
-        </div>
-      </section>
+      <FacaParte
+        seletivaAberta={seletivaAberta}
+        diaSeletiva={diaCurto(seletiva.dia)}
+        publicoSeletiva={seletiva.publico}
+      />
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import Image from "next/image";
 import { CartProvider } from "@/components/CartContext";
 import { Header } from "@/components/Header";
+import { IconeInstagram } from "@/components/IconeInstagram";
 import { PageTransition } from "@/components/PageTransition";
+import { INSTAGRAM } from "@/lib/redes";
 
 export default function SiteLayout({
   children,
@@ -28,8 +30,17 @@ export default function SiteLayout({
               Goiás F.A. Futebol Americano
             </span>
           </div>
-          <div className="flex flex-col items-center gap-1 text-xs text-chalk/50 sm:items-end">
-            <p>Pagamentos processados pelo Mercado Pago.</p>
+          <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-6">
+            <a
+              href={INSTAGRAM.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-[44px] items-center gap-2 text-sm font-medium text-chalk/80 transition-colors hover:text-pitch"
+            >
+              <IconeInstagram />
+              {INSTAGRAM.usuario}
+            </a>
+            <p className="text-xs text-chalk/50">Pagamentos processados pelo Mercado Pago.</p>
           </div>
         </div>
       </footer>

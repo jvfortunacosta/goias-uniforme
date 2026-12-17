@@ -12,6 +12,8 @@ export type EdicaoSeletiva = {
   titulo: string;
   /** Inscrições criadas a partir deste instante são desta edição. */
   inscricoesDesde: Date;
+  /** Dia da seletiva (AAAA-MM-DD), usado na contagem da página inicial. */
+  dia: string;
   data: string;
   local: string;
   mapaUrl: string | null;
@@ -30,6 +32,7 @@ export const EDICOES_SELETIVA: EdicaoSeletiva[] = [
     rotulo: "Outubro de 2026",
     titulo: "Seletiva Goiás F.A. 2026",
     inscricoesDesde: new Date("2026-01-01T00:00:00-03:00"),
+    dia: "2026-10-21",
     data: "21/10/2026, às 20:30",
     local: "Clube Oásis (C-197 - St. Bueno)",
     mapaUrl: null,
@@ -43,6 +46,7 @@ export const EDICOES_SELETIVA: EdicaoSeletiva[] = [
     rotulo: "Fevereiro de 2027",
     titulo: "Seletiva Goiás F.A.",
     inscricoesDesde: new Date("2026-11-01T00:00:00-03:00"),
+    dia: "2027-02-14",
     data: "14/02/2027, às 09:30",
     local: "Praça de esportes do Setor Pedro Ludovico",
     mapaUrl: "https://maps.app.goo.gl/R2WWY8TXRd8RRbSJ9",
@@ -77,4 +81,16 @@ export function filtroDaEdicao(edicao: EdicaoSeletiva): Prisma.InscricaoSeletiva
       ...(proxima ? { lt: proxima.inscricoesDesde } : {}),
     },
   };
+}
+
+/** Dias corridos de `hoje` até `dia` (os dois em AAAA-MM-DD). Negativo depois do dia. */
+export function diasAte(dia: string, hoje: string): number {
+  const ms = Date.parse(`${dia}T00:00:00Z`) - Date.parse(`${hoje}T00:00:00Z`);
+  return Math.round(ms / 86_400_000);
+}
+
+/** "14/02" a partir de "2027-02-14". */
+export function diaCurto(dia: string): string {
+  const [, mes, d] = dia.split("-");
+  return `${d}/${mes}`;
 }
