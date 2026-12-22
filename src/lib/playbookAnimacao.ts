@@ -104,8 +104,10 @@ function juntar(destino: Ponto[], pontos: Ponto[]) {
 export function montarPercursos(desenho: Desenho): Percurso[] {
   const percursos: Percurso[] = [];
   for (const j of desenho.jogadores) {
-    // O caminho da bola sai do jogador, mas quem anda é a bola.
-    const restantes = desenho.tracos.filter((t) => t.jogadorId === j.id && t.tipo !== "bola");
+    // O caminho da bola sai do jogador, mas quem anda é a bola. A opção é a
+    // alternativa para quando a jogada muda: fica no desenho, e no Play o
+    // jogador faz só a jogada padrão e para no fim da rota.
+    const restantes = desenho.tracos.filter((t) => t.jogadorId === j.id && t.tipo !== "bola" && t.tipo !== "opcao");
     if (restantes.length === 0) continue;
     const antes: Ponto[] = [[j.x, j.y]];
     const depois: Ponto[] = [];

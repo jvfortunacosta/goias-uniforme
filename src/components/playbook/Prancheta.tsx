@@ -51,7 +51,7 @@ const CHAVE_GRADE = "prancheta-grade";
 const DICAS: Record<Ferramenta, string> = {
   mover: "Arraste os jogadores. Toque num jogador ou num traço para editar.",
   rota: "Desenhe a rota com o dedo, começando em cima do jogador. Ela anda junto quando ele for arrastado.",
-  opcao: "Linha tracejada, para rota de leitura ou opção. Comece em cima do jogador.",
+  opcao: "Linha tracejada, para rota de leitura ou opção. Comece em cima do jogador ou no fim da rota. No Play ela fica parada: o jogador faz só a rota.",
   bloqueio: "Desenhe até o ponto do bloqueio. O traço termina num T.",
   motion: "Desenhe o motion antes do snap. Para a rota depois dele, comece no fim do zigue-zague.",
   zona: "Desenhe do defensor até a área que ele cobre.",
@@ -981,7 +981,7 @@ export function Prancheta({
       {/* Altura fixa: a dica muda de tamanho e o campo não pode sair do lugar. */}
       <p className="min-h-[3.75rem] text-sm text-painel-suave sm:min-h-10">
         {anim
-          ? "Os jogadores fazem as rotas: motion antes do snap, o resto depois, e a bola segue os caminhos dela. Toque em Parar para voltar a editar."
+          ? "Os jogadores fazem a jogada padrão: motion antes do snap, a rota depois, e a bola segue os caminhos dela. As opções pontilhadas ficam só no desenho. Toque em Parar para voltar a editar."
           : rota
             ? "Toque em cada ponto. Para terminar, toque de novo no último ponto ou em Concluir traço."
             : grade && ferramenta !== "mover"
