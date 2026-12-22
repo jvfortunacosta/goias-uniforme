@@ -43,7 +43,9 @@ export default async function EditarAtletaPage({ params }: { params: Promise<{ i
           valorEspecial: a.valorEspecialCents === null ? "" : textoDeCentavos(a.valorEspecialCents),
           cobrarDesde: a.cobrarDesde,
           observacoes: a.observacoes ?? "",
+          posicao: a.posicao,
         }}
+        marcacoes={{ modalidades: a.modalidades, unidades: a.unidades, aceitaWhatsapp: a.aceitaWhatsapp }}
         {...await opcoesDoFormulario(hoje, a.cobrarDesde)}
         hoje={hoje}
       />

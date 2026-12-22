@@ -283,12 +283,22 @@ model Atleta {
   ativo               Boolean           @default(true)
   observacoes         String?           @db.Text
   asaasClienteId      String?
+  // Onde o atleta joga: decide quais jogadas e vídeos ele vê no acesso próprio.
+  posicao             String            @default("")
+  modalidades         String[]          @default([])
+  unidades            String[]          @default([])
+  // Quem paga autorizou receber lembrete por WhatsApp.
+  aceitaWhatsapp      Boolean           @default(false)
   criadoEm            DateTime          @default(now())
   atualizadoEm        DateTime          @updatedAt
   mensalidades        Mensalidade[]
   historico           HistoricoAtleta[]
+  estudos             EstudoJogada[]
+  acordos             Acordo[]
 
   @@index([ativo, nome])
+  @@index([email])
+  @@index([responsavelEmail])
 }
 
 model Mensalidade {
@@ -299,7 +309,8 @@ model Mensalidade {
   competencia     String
   valorCents      Int
   vencimento      DateTime  @db.Date
-  // aberta, paga ou isenta. "Atrasada" não é gravada: é aberta com vencimento passado.
+  // aberta, paga, isenta ou acordo (a dívida passou pras parcelas do acordo).
+  // "Atrasada" não é gravada: é aberta com vencimento passado.
   status          String    @default("aberta")
   pagoEm          DateTime? @db.Date
   // pix, boleto, cartao, dinheiro ou outro.
@@ -308,12 +319,50 @@ model Mensalidade {
   pagoManualmente Boolean   @default(false)
   asaasCobrancaId String?   @unique
   linkPagamento   String?
+  acordoId        String?
+  acordo          Acordo?   @relation(fields: [acordoId], references: [id], onDelete: SetNull)
   criadoEm        DateTime  @default(now())
 
   historico HistoricoAtleta[]
 
   @@unique([atletaId, competencia])
   @@index([competencia, status])
+  @@index([status, vencimento])
+  @@index([acordoId])
+}
+
+// Meses atrasados que viraram parcelas combinadas com o atleta.
+model Acordo {
+  id           String          @id @default(cuid())
+  atletaId     String
+  atleta       Atleta          @relation(fields: [atletaId], references: [id], onDelete: Restrict)
+  // ativo, quitado ou cancelado.
+  status       String          @default("ativo")
+  totalCents   Int
+  criadoPor    String          @default("")
+  criadoEm     DateTime        @default(now())
+  encerradoEm  DateTime?
+  parcelas     ParcelaAcordo[]
+  mensalidades Mensalidade[]
+
+  @@index([atletaId, status])
+}
+
+model ParcelaAcordo {
+  id              String    @id @default(cuid())
+  acordoId        String
+  acordo          Acordo    @relation(fields: [acordoId], references: [id], onDelete: Cascade)
+  numero          Int
+  valorCents      Int
+  vencimento      DateTime  @db.Date
+  // aberta, paga ou cancelada.
+  status          String    @default("aberta")
+  pagoEm          DateTime? @db.Date
+  formaPagamento  String?
+  asaasCobrancaId String?   @unique
+  linkPagamento   String?
+
+  @@unique([acordoId, numero])
   @@index([status, vencimento])
 }
 
@@ -347,26 +396,105 @@ model EventoAsaas {
 // Jogada do playbook, desenhada na prancheta. Só quem tem a seção "playbook"
 // no painel mexe aqui.
 model Jogada {
-  id            String   @id @default(cuid())
+  id            String         @id @default(cuid())
   nome          String
   // "fullpad" ou "flag": muda o tamanho do campo e o número de jogadores.
   modalidade    String
   // "ataque", "defesa" ou "especiais".
   unidade       String
-  formacao      String   @default("")
+  formacao      String         @default("")
   // Situações de jogo em que a jogada entra, como "3ª descida" e "red zone".
-  situacoes     String[] @default([])
-  descricao     String   @default("") @db.Text
+  situacoes     String[]       @default([])
+  descricao     String         @default("") @db.Text
   // Jogadores e traços da prancheta, em jardas (src/lib/playbook.ts). A
   // função de cada posição fica dentro do próprio jogador.
   desenho       Json
   // Rascunho fica só com a comissão. Pronta, os atletas vão poder ver quando
   // tiverem acesso ao site.
-  pronta        Boolean  @default(false)
-  criadoPor     String   @default("")
-  atualizadoPor String   @default("")
-  criadoEm      DateTime @default(now())
-  atualizadoEm  DateTime @updatedAt
+  pronta        Boolean        @default(false)
+  criadoPor     String         @default("")
+  atualizadoPor String         @default("")
+  criadoEm      DateTime       @default(now())
+  atualizadoEm  DateTime       @updatedAt
+  estudos       EstudoJogada[]
+  cortes        CorteVideo[]
 
   @@index([modalidade, unidade, nome])
+}
+
+// O atleta marcou que estudou a jogada. Se ela mudar depois, vale estudar de novo.
+model EstudoJogada {
+  jogadaId String
+  jogada   Jogada   @relation(fields: [jogadaId], references: [id], onDelete: Cascade)
+  atletaId String
+  atleta   Atleta   @relation(fields: [atletaId], references: [id], onDelete: Cascade)
+  em       DateTime @default(now())
+
+  @@id([jogadaId, atletaId])
+  @@index([atletaId])
+}
+
+// Vídeo de jogo ou treino, num depósito fechado: só abre com endereço
+// temporário, criado depois de conferir quem está pedindo.
+model VideoTreino {
+  id           String       @id @default(cuid())
+  titulo       String
+  descricao    String       @default("") @db.Text
+  modalidade   String
+  // Unidades que podem ver. Vazio = todas da modalidade.
+  unidades     String[]     @default([])
+  chave        String       @unique
+  tipo         String
+  tamanhoBytes Int
+  // false enquanto o arquivo ainda está subindo.
+  enviado      Boolean      @default(false)
+  // Rascunho fica só com a comissão.
+  publicado    Boolean      @default(false)
+  criadoPor    String       @default("")
+  criadoEm     DateTime     @default(now())
+  cortes       CorteVideo[]
+
+  @@index([enviado, publicado, criadoEm])
+}
+
+// Trecho do vídeo, com comentário e desenho por cima num instante marcado.
+model CorteVideo {
+  id         String      @id @default(cuid())
+  videoId    String
+  video      VideoTreino @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  jogadaId   String?
+  jogada     Jogada?     @relation(fields: [jogadaId], references: [id], onDelete: SetNull)
+  titulo     String
+  comentario String      @default("") @db.Text
+  inicioMs   Int
+  fimMs      Int
+  // Instante em que o vídeo para e mostra o desenho. Vazio = sem desenho.
+  quadroMs   Int?
+  desenho    Json?
+  criadoEm   DateTime    @default(now())
+
+  @@index([videoId, inicioMs])
+  @@index([jogadaId])
+}
+
+// ---------------------------------------------------------------------------
+// Acesso do atleta
+
+// Código de entrada mandado por e-mail. Um por endereço: o novo substitui o antigo.
+model CodigoAtleta {
+  email      String   @id
+  codigoHash String
+  tentativas Int      @default(0)
+  expiraEm   DateTime
+}
+
+// Login do atleta ou do responsável. Guarda o e-mail, e não o atleta: o que a
+// pessoa vê sai do cadastro na hora, então trocar o e-mail corta o acesso.
+model SessaoAtleta {
+  id       String   @id
+  email    String
+  criadaEm DateTime @default(now())
+  expiraEm DateTime
+
+  @@index([expiraEm])
 }

@@ -45,6 +45,7 @@ beforeEach(async () => {
   if (skip) return;
   await prisma.historicoAtleta.deleteMany();
   await prisma.mensalidade.deleteMany();
+  await prisma.acordo.deleteMany();
   await prisma.atleta.deleteMany();
   await prisma.eventoAsaas.deleteMany();
   await prisma.configuracaoMensalidade.update({ where: { id: 1 }, data: { diaVencimento: 10, cobrancaAutomatica: true } });

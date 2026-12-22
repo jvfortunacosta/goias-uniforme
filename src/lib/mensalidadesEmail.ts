@@ -70,6 +70,31 @@ export function emailDeCobranca(dados: {
   };
 }
 
+/** Parcela de acordo de mensalidades atrasadas. */
+export function emailDeParcela(dados: {
+  pagador: { nome: string; responsavel: boolean };
+  atleta: string;
+  descricao: string;
+  valorCents: number;
+  vencimento: string;
+  link: string;
+  hoje: string;
+}): Email {
+  const frase = fraseVencimento(dados.vencimento, dados.hoje);
+  const de = dados.pagador.responsavel ? ` de ${escapeHtml(dados.atleta)}` : "";
+  return {
+    assunto: `${maiuscula(dados.descricao)} ${frase}, Goiás F.A.`,
+    html: moldura(
+      "Acordo de mensalidades",
+      `<p style="margin:0 0 12px">Olá, ${escapeHtml(dados.pagador.nome)}!</p>
+    <p style="margin:0 0 16px">A ${dados.descricao}${de} ${frase}.</p>
+    <p style="margin:0 0 20px;font-size:26px;font-weight:bold">${formatCents(dados.valorCents)}</p>
+    <p style="margin:0">${botao(dados.link, "Pagar parcela")}</p>
+    <p style="margin:20px 0 0;font-size:14px;color:#56625b">Se já pagou, pode desconsiderar este e-mail.</p>`
+    ),
+  };
+}
+
 export function emailDeRecibo(dados: {
   pagador: { nome: string; responsavel: boolean };
   atleta: string;

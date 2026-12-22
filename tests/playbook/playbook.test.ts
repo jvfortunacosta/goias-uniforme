@@ -11,7 +11,7 @@ import {
   type Traco,
 } from "@/lib/playbook";
 import { aplicarFormacao, desenhoInicial, FORMACOES, jogadoresDoModelo } from "@/lib/playbookFormacoes";
-import { comprimento, simplificar, simplificarAte, zigueZague } from "@/lib/playbookGeometria";
+import { comprimento, prenderNaGrade, simplificar, simplificarAte, zigueZague } from "@/lib/playbookGeometria";
 import {
   desenhoNoTempo,
   faseEm,
@@ -130,6 +130,24 @@ test("traço à mão vira poucas linhas retas", () => {
   assert.deepEqual(limpo[0], bruto[0]);
   assert.deepEqual(limpo[limpo.length - 1], bruto[bruto.length - 1]);
   assert.ok(simplificarAte(bruto, 0.01, 10).length <= 10);
+});
+
+test("grade: a rota sai reta do jogador e trava de jarda em jarda", () => {
+  const flag = CAMPOS.flag;
+  // Quase reto para a frente vira reto, mesmo com o jogador fora da jarda cheia.
+  assert.deepEqual(prenderNaGrade([4.7, 6.3], [4.5, -1.2], flag), [4.5, 6]);
+  assert.deepEqual(prenderNaGrade([10.2, 6.4], [4.5, -1.2], flag), [10.5, 6]);
+  // Na altura do jogador, fica na altura do jogador.
+  assert.deepEqual(prenderNaGrade([9.4, -0.9], [4.5, -1.2], flag), [9.5, -1.2]);
+  // Nunca sai do campo, nas quatro bordas e nas duas modalidades.
+  for (const campo of Object.values(CAMPOS)) {
+    for (const x of [0, campo.largura]) {
+      for (const y of [-campo.atras, campo.frente]) {
+        const [gx, gy] = prenderNaGrade([x, y], [campo.largura / 2 + 0.3, -1], campo);
+        assert.ok(gx >= 0 && gx <= campo.largura && gy >= -campo.atras && gy <= campo.frente);
+      }
+    }
+  }
 });
 
 test("zigue-zague do motion começa e termina no traço", () => {

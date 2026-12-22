@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { aplicarEventoNaParcela } from "@/lib/acordos";
 import { modoAsaas, type CobrancaAsaas } from "@/lib/asaas";
 import { aplicarEventoAsaas } from "@/lib/cobranca";
 import { prisma } from "@/lib/prisma";
@@ -28,7 +29,8 @@ export async function POST(req: NextRequest) {
 
   if (await prisma.eventoAsaas.findUnique({ where: { id } })) return NextResponse.json({ received: true });
   try {
-    await aplicarEventoAsaas(event, payment as unknown as CobrancaAsaas);
+    const cobranca = payment as unknown as CobrancaAsaas;
+    if (!(await aplicarEventoNaParcela(event, cobranca))) await aplicarEventoAsaas(event, cobranca);
   } catch (e) {
     console.error("Erro ao aplicar evento do Asaas:", event, e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "Tente novamente." }, { status: 500 });

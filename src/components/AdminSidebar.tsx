@@ -34,7 +34,10 @@ const AREAS: Area[] = [
   {
     nome: "Playbook",
     icone: "playbook",
-    paginas: [{ href: "/admin/playbook", secao: "playbook", label: "Playbook" }],
+    paginas: [
+      { href: "/admin/playbook", secao: "playbook", label: "Jogadas" },
+      { href: "/admin/videoteca", secao: "playbook", label: "Vídeos de jogada" },
+    ],
   },
   {
     nome: "Seletiva",

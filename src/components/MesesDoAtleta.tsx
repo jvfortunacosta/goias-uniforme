@@ -30,6 +30,7 @@ const VISUAL: Record<Situacao, { rotulo: string; tom: "sucesso" | "erro" | "info
   paga: { rotulo: "Pago", tom: "sucesso", icone: "certo", caixa: "border-[#bfe0cc] bg-[#eef8f1] text-[#00592a]" },
   atrasada: { rotulo: "Atrasado", tom: "erro", icone: "alerta", caixa: "border-[#f0bdb7] bg-[#fdf0ee] text-[#9b1c14]" },
   a_vencer: { rotulo: "A vencer", tom: "info", icone: "relogio", caixa: "border-[#b9d9ec] bg-sky-50 text-sky-800" },
+  acordo: { rotulo: "Em acordo", tom: "info", icone: "relogio", caixa: "border-[#b9d9ec] bg-sky-50 text-sky-800" },
   isenta: { rotulo: "Isento", tom: "neutro", icone: "fechar", caixa: "border-painel-linha bg-painel-fundo text-painel-suave" },
 };
 
@@ -200,6 +201,9 @@ export function MesesDoAtleta({
                     Isentar este mês
                   </button>
                 </>
+              )}
+              {m.situacao === "acordo" && (
+                <p className="text-sm text-painel-suave">Este mês é pago pelas parcelas do acordo, na ficha do atleta.</p>
               )}
               {m.situacao === "isenta" && (
                 <button type="button" disabled={ocupado} onClick={() => mudar("voltar_a_cobrar")} className={botaoSecundario}>

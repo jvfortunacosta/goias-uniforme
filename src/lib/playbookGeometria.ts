@@ -66,6 +66,25 @@ export function simplificarAte(pontos: Ponto[], tolerancia: number, maximo: numb
   return atual;
 }
 
+/**
+ * Grade da prancheta: leva o ponto para a jarda cheia mais perto. A coluna é
+ * contada a partir do começo do traço, para a rota sair reta do jogador, e a
+ * altura segue as jardas do campo. Na altura do começo, trava nela.
+ */
+export function prenderNaGrade(
+  [x, y]: Ponto,
+  inicio: Ponto,
+  campo: { largura: number; atras: number; frente: number }
+): Ponto {
+  let colunas = Math.round(x - inicio[0]);
+  if (inicio[0] + colunas > campo.largura) colunas--;
+  if (inicio[0] + colunas < 0) colunas++;
+  const naAlturaDoInicio = Math.abs(y - inicio[1]) < 0.5;
+  const altura = naAlturaDoInicio ? inicio[1] : Math.min(Math.max(Math.round(y), -campo.atras), campo.frente);
+  const casa = (n: number) => Math.round(n * 10) / 10 || 0;
+  return [casa(inicio[0] + colunas), casa(altura)];
+}
+
 const fmt = (n: number) => Number(n.toFixed(2));
 
 export function caminhoReto(pontos: Ponto[]): string {

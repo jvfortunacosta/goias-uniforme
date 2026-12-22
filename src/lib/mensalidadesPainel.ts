@@ -102,7 +102,14 @@ export type LinhaAtleta = {
 
 export async function carregarAtletas(hoje: string): Promise<LinhaAtleta[]> {
   const atletas = await prisma.atleta.findMany({
-    include: { plano: true, mensalidades: { where: { status: "aberta" }, select: { valorCents: true, vencimento: true } } },
+    include: {
+      plano: true,
+      mensalidades: { where: { status: "aberta" }, select: { valorCents: true, vencimento: true } },
+      acordos: {
+        where: { status: "ativo" },
+        select: { parcelas: { where: { status: "aberta" }, select: { valorCents: true, vencimento: true } } },
+      },
+    },
     orderBy: { nome: "asc" },
   });
   return atletas
@@ -110,7 +117,8 @@ export async function carregarAtletas(hoje: string): Promise<LinhaAtleta[]> {
       const dados = dadosPagador(a);
       const pagador = pagadorDe(dados, hoje);
       const faltas = pendenciasDoCadastro(dados, hoje);
-      const vencidas = a.mensalidades.filter((m) => paraDia(m.vencimento) < hoje);
+      // Parcela de acordo vencida também é atraso.
+      const vencidas = [...a.mensalidades, ...a.acordos.flatMap((x) => x.parcelas)].filter((m) => paraDia(m.vencimento) < hoje);
       return {
         id: a.id,
         nome: a.nome,

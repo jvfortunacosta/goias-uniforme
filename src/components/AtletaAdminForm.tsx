@@ -4,21 +4,24 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { botaoPrimario, botaoSecundario, campoTexto, cartao, tituloSecao } from "@/components/AdminUi";
-import { CAMPOS_TEXTO, type AtletaFormData, type Campo } from "@/lib/atletaFormCampos";
+import { CAMPOS_TEXTO, MARCACOES_VAZIAS, type AtletaFormData, type AtletaMarcacoes, type Campo } from "@/lib/atletaFormCampos";
 import { formatarCpf, formatarTelefone } from "@/lib/contato";
 import { enviarJson } from "@/lib/enviarJson";
 import { centavosDe, formatCents } from "@/lib/format";
 import { competenciaDoDia, ehMenor, maiuscula, mesEAno } from "@/lib/mensalidades";
+import { MODALIDADES, UNIDADES } from "@/lib/playbook";
 
 export function AtletaAdminForm({
   id,
   inicial,
+  marcacoes = MARCACOES_VAZIAS,
   planos,
   meses,
   hoje,
 }: {
   id?: string;
   inicial: AtletaFormData;
+  marcacoes?: AtletaMarcacoes;
   planos: { id: string; nome: string; valorCents: number }[];
   /** Opções de primeiro mês cobrado. */
   meses: string[];
@@ -27,6 +30,7 @@ export function AtletaAdminForm({
   const router = useRouter();
   const formulario = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState(inicial);
+  const [marcado, setMarcado] = useState(marcacoes);
   const [outroPaga, setOutroPaga] = useState(Boolean(inicial.responsavelNome));
   const [temEspecial, setTemEspecial] = useState(Boolean(inicial.valorEspecial));
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -73,6 +77,7 @@ export function AtletaAdminForm({
     const semResponsavel = { responsavelNome: "", responsavelCpf: "", responsavelEmail: "", responsavelTelefone: "" };
     const r = await enviarJson<{ id: string; aviso?: string }>(id ? "PUT" : "POST", `/api/admin/atletas${id ? `/${id}` : ""}`, {
       ...dados,
+      ...marcado,
       ...(comResponsavel ? {} : semResponsavel),
       valorEspecialCents,
     });
@@ -139,6 +144,30 @@ export function AtletaAdminForm({
       </>
     );
   };
+
+  const marcar = (lista: "modalidades" | "unidades", rotulo: string, opcoes: readonly { valor: string; label: string }[]) => (
+    <fieldset>
+      <legend className="text-sm font-medium">{rotulo}</legend>
+      <div className="flex flex-wrap gap-x-6">
+        {opcoes.map((o) => (
+          <label key={o.valor} className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-forest-500"
+              checked={marcado[lista].includes(o.valor)}
+              onChange={() =>
+                setMarcado((m) => ({
+                  ...m,
+                  [lista]: m[lista].includes(o.valor) ? m[lista].filter((x) => x !== o.valor) : [...m[lista], o.valor],
+                }))
+              }
+            />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 
   const secao = `p-5 sm:p-6 ${cartao}`;
   const grade = "mt-4 grid gap-4 sm:grid-cols-2";
@@ -244,6 +273,15 @@ export function AtletaAdminForm({
           />
           Este atleta paga um valor diferente
         </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-forest-500"
+            checked={marcado.aceitaWhatsapp}
+            onChange={(e) => setMarcado((m) => ({ ...m, aceitaWhatsapp: e.target.checked }))}
+          />
+          Quem paga autorizou receber lembretes por WhatsApp
+        </label>
         {temEspecial && (
           <div className="mt-2 sm:w-1/2 sm:pr-2">
             {campo("valorEspecial", "Valor por mês (R$)", {
@@ -258,6 +296,22 @@ export function AtletaAdminForm({
             Mudança de valor vale para os próximos meses. Os já lançados mudam na ficha, mês a mês.
           </p>
         )}
+      </section>
+
+      <section aria-labelledby="form-campo" className={secao}>
+        <h2 id="form-campo" className={tituloSecao}>
+          Em campo
+        </h2>
+        <p className="mt-1 text-sm text-painel-suave">Define quais jogadas e vídeos aparecem na área do atleta.</p>
+        <div className={grade}>
+          {marcar("modalidades", "Modalidade", MODALIDADES)}
+          {marcar("unidades", "Unidade", UNIDADES)}
+          {campo("posicao", "Posição", {
+            maxLength: 40,
+            placeholder: "WR",
+            ajuda: "Use a mesma sigla da prancheta, para destacar a função dele.",
+          })}
+        </div>
       </section>
 
       <section className={secao}>

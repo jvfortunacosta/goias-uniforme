@@ -49,10 +49,10 @@ export const maiuscula = (texto: string) => texto.charAt(0).toUpperCase() + text
 
 // --- Situação -------------------------------------------------------------
 
-export type Situacao = "paga" | "isenta" | "atrasada" | "a_vencer";
+export type Situacao = "paga" | "isenta" | "acordo" | "atrasada" | "a_vencer";
 
 export function situacaoDa(m: { status: string; vencimento: string }, hoje: string): Situacao {
-  if (m.status === "paga" || m.status === "isenta") return m.status;
+  if (m.status === "paga" || m.status === "isenta" || m.status === "acordo") return m.status;
   return m.vencimento < hoje ? "atrasada" : "a_vencer";
 }
 

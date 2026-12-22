@@ -75,20 +75,25 @@ export async function DELETE(_req: NextRequest, { params }: Contexto) {
 
   const { id } = await params;
   return comErrosTratados(async () => {
-    const atleta = await prisma.atleta.findUnique({ where: { id }, include: { mensalidades: true } });
+    const atleta = await prisma.atleta.findUnique({
+      where: { id },
+      include: { mensalidades: true, acordos: { include: { parcelas: true } } },
+    });
     if (!atleta) return erro("Atleta não encontrado.", 404);
-    const pagouDeVerdade = atleta.mensalidades.some((m) => m.status === "paga" && !ehIdDeTeste(m.asaasCobrancaId));
+    const parcelas = atleta.acordos.flatMap((a) => a.parcelas);
+    const pagouDeVerdade = [...atleta.mensalidades, ...parcelas].some((m) => m.status === "paga" && !ehIdDeTeste(m.asaasCobrancaId));
     if (pagouDeVerdade) {
       return erro("Este atleta já tem pagamento registrado, então o cadastro não pode ser apagado. Use Desativar.", 409);
     }
     // Os links de pagamento param de valer antes de o cadastro sumir.
-    for (const m of atleta.mensalidades) {
+    for (const m of [...atleta.mensalidades, ...parcelas]) {
       const cobranca = idAtual(m.asaasCobrancaId);
       if (cobranca && m.status === "aberta") await excluirCobranca(cobranca);
     }
     await prisma.$transaction([
       prisma.historicoAtleta.deleteMany({ where: { atletaId: id } }),
       prisma.mensalidade.deleteMany({ where: { atletaId: id } }),
+      prisma.acordo.deleteMany({ where: { atletaId: id } }),
       prisma.atleta.delete({ where: { id } }),
     ]);
     await registrarAcao("atleta.excluir", `Apagou o cadastro do atleta ${atleta.nome}`);
