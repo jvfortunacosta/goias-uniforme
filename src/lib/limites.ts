@@ -26,6 +26,8 @@ export const LIMITES = {
   entrarAtletaPorIp: { acao: "entrar-atleta-ip", limite: 60, janelaMs: HORA },
   cadastroPorIp: { acao: "cadastro-atleta-ip", limite: 60, janelaMs: HORA },
   loginPorIp: { acao: "login-ip", limite: 20, janelaMs: 15 * MINUTO },
+  // Cada pedido abre um Checkout no Asaas.
+  debitoPorAtleta: { acao: "debito-atleta", limite: 10, janelaMs: HORA },
 } as const;
 
 type Limite = (typeof LIMITES)[keyof typeof LIMITES];

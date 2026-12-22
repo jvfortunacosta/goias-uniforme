@@ -1,7 +1,9 @@
 import { cartao, EstadoVazio, Selo, tituloSecao } from "@/components/AdminUi";
 import { BotaoPagar } from "@/components/atleta/BotaoPagar";
+import { DebitoAutomatico } from "@/components/atleta/DebitoAutomatico";
 import { modoAsaas } from "@/lib/asaas";
-import { dadosPagador } from "@/lib/cobranca";
+import { dadosPagador, getConfiguracaoMensalidade } from "@/lib/cobranca";
+import { estadoDoDebito, primeiroMesDoDebito, sincronizarDebito } from "@/lib/debitoAutomatico";
 import { formatCents } from "@/lib/format";
 import {
   diaCompleto,
@@ -19,9 +21,14 @@ import { exigirAtleta } from "@/lib/sessaoAtleta";
 
 export const dynamic = "force-dynamic";
 
-export default async function MensalidadesAtletaPage({ searchParams }: { searchParams: Promise<{ atleta?: string }> }) {
+export default async function MensalidadesAtletaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ atleta?: string; debito?: string }>;
+}) {
   const { acesso, pode } = await exigirAtleta("financeiro", (await searchParams).atleta);
-  const { atleta } = acesso;
+  const busca = await searchParams;
+  let { atleta } = acesso;
   const hoje = hojeEmBrasilia();
   const titulo = <h1 className="mb-5 break-words font-heading text-2xl font-bold">{atleta.nome}</h1>;
 
@@ -40,15 +47,29 @@ export default async function MensalidadesAtletaPage({ searchParams }: { searchP
     );
   }
 
-  const [mensalidades, acordo] = await Promise.all([
+  // Volta do Asaas depois de cadastrar o cartão: confere na hora se a assinatura já existe.
+  const voltouDoAsaas = busca.debito === "ok";
+  if (voltouDoAsaas && estadoDoDebito(atleta) === "esperando") {
+    try {
+      if (await sincronizarDebito(atleta.id)) atleta = await prisma.atleta.findUniqueOrThrow({ where: { id: atleta.id } });
+    } catch (e) {
+      console.error("Erro ao conferir o débito automático na volta do Asaas:", e instanceof Error ? e.message : e);
+    }
+  }
+
+  const [mensalidades, acordo, config] = await Promise.all([
     prisma.mensalidade.findMany({ where: { atletaId: atleta.id }, orderBy: { competencia: "desc" }, take: 36 }),
     prisma.acordo.findFirst({
       where: { atletaId: atleta.id, status: "ativo" },
       include: { parcelas: { orderBy: { numero: "asc" } } },
       orderBy: { criadoEm: "desc" },
     }),
+    getConfiguracaoMensalidade(),
   ]);
   const online = modoAsaas() !== "desligado";
+  const debito = estadoDoDebito(atleta);
+  const mostrarDebito = (online && config.debitoAutomatico) || debito !== "desligado";
+  const primeiroMes = mostrarDebito ? mesEAno(await primeiroMesDoDebito(atleta, hoje, config.diaVencimento)) : "";
   const abertas = [
     ...mensalidades
       .filter((m) => m.status === "aberta")
@@ -88,11 +109,31 @@ export default async function MensalidadesAtletaPage({ searchParams }: { searchP
                     {formatCents(a.valorCents)}, {fraseVencimento(a.vencimento, hoje)}
                   </p>
                 </div>
-                {online && <BotaoPagar tipo={a.tipo} id={a.id} nome={a.nome} />}
+                {debito === "ligado" && a.tipo === "mensalidade" && a.vencimento >= hoje ? (
+                  <p className="text-sm font-medium text-forest-700">No cartão</p>
+                ) : (
+                  online && <BotaoPagar tipo={a.tipo} id={a.id} nome={a.nome} />
+                )}
               </li>
             ))}
           </ul>
         </section>
+      )}
+
+      {voltouDoAsaas && debito === "ligado" && (
+        <p role="status" className="mb-6 rounded-2xl border border-[#bfe0cc] bg-[#eef8f1] px-5 py-4 text-[15px] font-medium text-[#00592a]">
+          Pronto! O débito automático está ligado.
+        </p>
+      )}
+      {mostrarDebito && (
+        <DebitoAutomatico
+          atletaId={atleta.id}
+          estado={debito}
+          cartaoDebito={atleta.cartaoDebito}
+          dia={config.diaVencimento}
+          primeiroMes={primeiroMes}
+          temAtraso={atrasadoCents > 0}
+        />
       )}
 
       <section aria-labelledby="historico" className={cartao}>

@@ -12,11 +12,13 @@ export function MensalidadesConfigForm({
   planos,
   diaVencimento,
   cobrancaAutomatica,
+  debitoAutomatico,
   podeLigar,
 }: {
   planos: Plano[];
   diaVencimento: number;
   cobrancaAutomatica: boolean;
+  debitoAutomatico: boolean;
   /** Sem o Asaas conectado não há link pra mandar, então a chave fica travada. */
   podeLigar: boolean;
 }) {
@@ -26,6 +28,7 @@ export function MensalidadesConfigForm({
   );
   const [dia, setDia] = useState(String(diaVencimento));
   const [automatica, setAutomatica] = useState(cobrancaAutomatica);
+  const [debito, setDebito] = useState(debitoAutomatico);
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
 
@@ -42,6 +45,7 @@ export function MensalidadesConfigForm({
     const r = await enviarJson("PUT", "/api/admin/mensalidades/config", {
       diaVencimento: Number(dia),
       cobrancaAutomatica: automatica,
+      debitoAutomatico: debito,
       planos: lista,
     });
     setSalvando(false);
@@ -131,6 +135,38 @@ export function MensalidadesConfigForm({
           ))}
         </ol>
         <p className="mt-2 text-sm text-painel-suave">Sai de manhã, a partir das 9h. Quem já pagou não recebe.</p>
+      </section>
+
+      <section aria-labelledby="config-debito" className={`p-5 sm:p-6 ${cartao}`}>
+        <label className={`flex items-start justify-between gap-4 ${podeLigar || debito ? "cursor-pointer" : ""}`}>
+          <span>
+            <span id="config-debito" className={`block ${tituloSecao}`}>
+              Débito automático no cartão
+            </span>
+            <span className="mt-1 block text-[15px] text-painel-suave">
+              {podeLigar
+                ? "Mostra na área do atleta a opção de cadastrar o cartão e pagar sozinho todo mês. Quem já ligou continua no débito se você desligar aqui."
+                : "Disponível depois de conectar o Asaas."}
+            </span>
+          </span>
+          <span className="relative mt-0.5 inline-flex h-7 w-12 shrink-0">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-labelledby="config-debito"
+              className="peer absolute inset-0 z-10 cursor-[inherit] opacity-0"
+              checked={debito}
+              disabled={!podeLigar && !debito}
+              onChange={(e) => setDebito(e.target.checked)}
+            />
+            <span className="absolute inset-0 rounded-full bg-[#8a968e] transition-colors peer-checked:bg-forest-500 peer-focus-visible:ring-2 peer-focus-visible:ring-forest-500 peer-focus-visible:ring-offset-2 peer-disabled:opacity-40" />
+            <span className="absolute left-1 top-1 h-5 w-5 rounded-full bg-white transition-transform peer-checked:translate-x-5" />
+          </span>
+        </label>
+        <p className="mt-3 text-sm text-painel-suave">
+          O cartão é digitado na página do Asaas, e o site não vê o número. Antes de ligar, cadastre no aviso de
+          pagamento do Asaas também os eventos de assinatura.
+        </p>
       </section>
 
       <div className="flex flex-wrap items-center gap-4">

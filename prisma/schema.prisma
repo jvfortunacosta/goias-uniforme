@@ -259,6 +259,8 @@ model ConfiguracaoMensalidade {
   diaVencimento      Int     @default(10)
   // Ligada: a rotina diária cria as cobranças do mês e manda os avisos.
   cobrancaAutomatica Boolean @default(false)
+  // Mostra ao atleta a opção de pagar no débito automático do cartão.
+  debitoAutomatico   Boolean @default(false)
 }
 
 model Atleta {
@@ -283,6 +285,14 @@ model Atleta {
   ativo               Boolean           @default(true)
   observacoes         String?           @db.Text
   asaasClienteId      String?
+  // Débito automático no cartão: assinatura mensal no Asaas. O cartão é
+  // digitado na página do Asaas (Checkout) e nunca passa pelo site.
+  asaasAssinaturaId   String?           @unique
+  // Checkout aberto esperando o atleta digitar o cartão.
+  asaasCheckoutId     String?
+  checkoutCriadoEm    DateTime?
+  // "Mastercard final 8829", pra mostrar qual cartão está sendo cobrado.
+  cartaoDebito        String?
   // Onde o atleta joga: decide quais jogadas e vídeos ele vê no acesso próprio.
   posicao             String            @default("")
   modalidades         String[]          @default([])
