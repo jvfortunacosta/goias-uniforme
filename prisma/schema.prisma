@@ -343,3 +343,30 @@ model EventoAsaas {
   tipo       String
   recebidoEm DateTime @default(now())
 }
+
+// Jogada do playbook, desenhada na prancheta. Só quem tem a seção "playbook"
+// no painel mexe aqui.
+model Jogada {
+  id            String   @id @default(cuid())
+  nome          String
+  // "fullpad" ou "flag": muda o tamanho do campo e o número de jogadores.
+  modalidade    String
+  // "ataque", "defesa" ou "especiais".
+  unidade       String
+  formacao      String   @default("")
+  // Situações de jogo em que a jogada entra, como "3ª descida" e "red zone".
+  situacoes     String[] @default([])
+  descricao     String   @default("") @db.Text
+  // Jogadores e traços da prancheta, em jardas (src/lib/playbook.ts). A
+  // função de cada posição fica dentro do próprio jogador.
+  desenho       Json
+  // Rascunho fica só com a comissão. Pronta, os atletas vão poder ver quando
+  // tiverem acesso ao site.
+  pronta        Boolean  @default(false)
+  criadoPor     String   @default("")
+  atualizadoPor String   @default("")
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  @@index([modalidade, unidade, nome])
+}

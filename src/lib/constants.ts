@@ -23,6 +23,7 @@ export const SECOES_ADMIN = [
   { chave: "noticias", label: "Notícias" },
   { chave: "videos", label: "Vídeos" },
   { chave: "agenda", label: "Agenda" },
+  { chave: "playbook", label: "Playbook e prancheta" },
 ] as const;
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -54,4 +55,5 @@ export const GRUPOS_SECOES_ADMIN = [
   { titulo: "Loja", chaves: ["pedidos", "produtos", "producao", "config"] },
   { titulo: "Seletiva", chaves: ["seletiva"] },
   { titulo: "Site", chaves: ["noticias", "videos", "agenda"] },
+  { titulo: "Comissão técnica", chaves: ["playbook"] },
 ] as const;
