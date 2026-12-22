@@ -8,9 +8,19 @@ import {
   separarSituacoes,
   type Desenho,
   type Modalidade,
+  type Traco,
 } from "@/lib/playbook";
 import { aplicarFormacao, desenhoInicial, FORMACOES, jogadoresDoModelo } from "@/lib/playbookFormacoes";
 import { comprimento, simplificar, simplificarAte, zigueZague } from "@/lib/playbookGeometria";
+import {
+  desenhoNoTempo,
+  faseEm,
+  montarPercursos,
+  montarRoteiro,
+  pontosDoTraco,
+  posicaoEm,
+  VELOCIDADE,
+} from "@/lib/playbookAnimacao";
 
 const valida = (desenho: unknown) => desenhoSchema.safeParse(desenho).success;
 
@@ -129,4 +139,88 @@ test("zigue-zague do motion começa e termina no traço", () => {
   assert.deepEqual(z[z.length - 1], [10, 0]);
   assert.ok(z.length > 6);
   assert.ok(comprimento(z) > 10);
+});
+
+// --- Animação ------------------------------------------------------------------
+
+function desenhoComMotion(): Desenho {
+  return {
+    v: 1,
+    jogadores: [
+      { id: "h", lado: "ataque", rotulo: "H", x: 13, y: -2, cor: "laranja", funcao: "" },
+      { id: "x", lado: "ataque", rotulo: "X", x: 5, y: -1, cor: "vermelho", funcao: "" },
+      { id: "c", lado: "ataque", rotulo: "C", x: 26.7, y: -1, cor: "preto", funcao: "" },
+    ],
+    tracos: [
+      // A rota do H continua do fim do motion; a opção sai do mesmo ponto e fica de fora.
+      { id: "m", jogadorId: "h", tipo: "motion", cor: "laranja", curva: false, pontos: [[13, -2], [21, -2]] },
+      { id: "o", jogadorId: "h", tipo: "opcao", cor: "laranja", curva: false, pontos: [[21, -2], [21, 10]] },
+      { id: "r", jogadorId: "h", tipo: "rota", cor: "laranja", curva: false, pontos: [[21, -2], [21, 4], [30, 4]] },
+      { id: "x1", jogadorId: "x", tipo: "rota", cor: "vermelho", curva: false, pontos: [[5, -1], [5, 9]] },
+      { id: "solto", jogadorId: null, tipo: "zona", cor: "preto", curva: false, pontos: [[40, 2], [42, 8]] },
+    ],
+  };
+}
+
+test("cada jogador segue os próprios traços: motion antes do snap e a rota depois", () => {
+  const percursos = montarPercursos(desenhoComMotion());
+  assert.equal(percursos.length, 2, "o C não tem traço e o traço solto não move ninguém");
+  const h = percursos.find((p) => p.jogadorId === "h")!;
+  assert.deepEqual(h.antes, [[13, -2], [21, -2]]);
+  assert.deepEqual(h.depois, [[21, -2], [21, 4], [30, 4]], "segue a rota, não a opção");
+  const x = percursos.find((p) => p.jogadorId === "x")!;
+  assert.deepEqual(x.antes, []);
+  assert.deepEqual(x.depois, [[5, -1], [5, 9]]);
+});
+
+test("ninguém sai antes do snap, a não ser quem está em motion", () => {
+  const d = desenhoComMotion();
+  const r = montarRoteiro(d);
+  assert.ok(r.inicioMotion < r.snap && r.snap < r.inicioJogada && r.inicioJogada < r.fimJogada && r.fimJogada < r.total);
+  const meioDoMotion = (r.inicioMotion + r.snap) / 2;
+  const noMeio = desenhoNoTempo(d, r, meioDoMotion);
+  const h = noMeio.jogadores.find((j) => j.id === "h")!;
+  const x = noMeio.jogadores.find((j) => j.id === "x")!;
+  assert.ok(h.x > 13 && h.x < 21, `H andando no motion (${h.x})`);
+  assert.deepEqual([x.x, x.y], [5, -1], "X parado esperando o snap");
+  assert.equal(faseEm(r, meioDoMotion), "motion");
+  assert.equal(faseEm(r, (r.snap + r.inicioJogada) / 2), "snap");
+  assert.equal(faseEm(r, r.total), "fim");
+});
+
+test("no começo todos estão na posição inicial e no fim estão no fim da rota", () => {
+  const d = desenhoComMotion();
+  const r = montarRoteiro(d);
+  for (const p of r.percursos) {
+    const j = d.jogadores.find((x) => x.id === p.jogadorId)!;
+    assert.deepEqual(posicaoEm(p, r, 0), [j.x, j.y]);
+  }
+  const fim = desenhoNoTempo(d, r, r.total);
+  assert.deepEqual([fim.jogadores[0].x, fim.jogadores[0].y], [30, 4]);
+  assert.deepEqual([fim.jogadores[1].x, fim.jogadores[1].y], [5, 9]);
+  assert.deepEqual([fim.jogadores[2].x, fim.jogadores[2].y], [26.7, -1], "quem não tem traço fica parado");
+});
+
+test("sem motion a jogada começa logo e todos andam na mesma velocidade", () => {
+  const d = desenhoComMotion();
+  d.tracos = d.tracos.filter((t) => t.tipo !== "motion" && t.jogadorId !== "h");
+  const r = montarRoteiro(d);
+  assert.equal(r.snap, r.inicioJogada);
+  assert.equal(faseEm(r, r.inicioJogada + 0.1), "jogada");
+  // 10 jardas na velocidade da jogada.
+  assert.ok(Math.abs(r.fimJogada - r.inicioJogada - 10 / VELOCIDADE) < 1e-9);
+});
+
+test("traço em curva vira um caminho que passa pelos pontos desenhados", () => {
+  const t: Traco = { id: "c", jogadorId: null, tipo: "rota", cor: "verde", curva: true, pontos: [[0, 0], [4, 2], [6, 8]] };
+  const caminho = pontosDoTraco(t);
+  assert.ok(caminho.length > 10);
+  assert.deepEqual(caminho[0], [0, 0]);
+  assert.deepEqual(caminho[caminho.length - 1], [6, 8]);
+  assert.ok(caminho.some(([x, y]) => Math.abs(x - 4) < 1e-9 && Math.abs(y - 2) < 1e-9), "passa pelo ponto do meio");
+});
+
+test("jogada sem rotas não tem o que animar", () => {
+  const r = montarRoteiro(desenhoInicial("fullpad", "ataque"));
+  assert.equal(r.percursos.length, 0);
 });

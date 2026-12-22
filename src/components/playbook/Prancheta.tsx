@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CampoJogada, type Selecao } from "@/components/playbook/CampoJogada";
 import { botaoSecundario, campoTexto } from "@/components/AdminUi";
 import { Icone } from "@/components/Icone";
@@ -23,6 +23,7 @@ import {
   type TipoTraco,
   type Traco,
 } from "@/lib/playbook";
+import { desenhoNoTempo, faseEm, montarRoteiro, type Fase } from "@/lib/playbookAnimacao";
 import { aplicarFormacao, FORMACOES, modeloPorChave } from "@/lib/playbookFormacoes";
 import { comprimento, distancia, distanciaALinha, simplificarAte } from "@/lib/playbookGeometria";
 import { baixarArquivo, gerarImagem, nomeDoArquivo, podeCompartilharArquivo } from "@/lib/playbookImagem";
@@ -49,6 +50,22 @@ const DICAS: Record<Ferramenta, string> = {
 };
 
 const foco = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500";
+
+const NOMES_FASES: Record<Fase, string> = {
+  antes: "Posição inicial",
+  motion: "Motion",
+  snap: "Snap",
+  jogada: "Jogada",
+  fim: "Fim",
+};
+
+function IconePlay({ pausar = false }: { pausar?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      {pausar ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /> : <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />}
+    </svg>
+  );
+}
 
 function IconeFerramenta({ ferramenta }: { ferramenta: Ferramenta }) {
   const comum = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -155,6 +172,11 @@ export function Prancheta({
   const [aviso, setAviso] = useState<string | null>(null);
   const [gerando, setGerando] = useState(false);
   const [compartilhavel, setCompartilhavel] = useState(false);
+  // Animação: o segundo atual e se está tocando. null = editando.
+  const [anim, setAnim] = useState<{ t: number; tocando: boolean } | null>(null);
+  const [lento, setLento] = useState(false);
+  const tempoRef = useRef(0);
+  const taxaRef = useRef(1);
   const arrasto = useRef<Arrasto | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const funcaoRef = useRef<HTMLTextAreaElement>(null);
@@ -182,8 +204,56 @@ export function Prancheta({
     };
   }, [telaCheia]);
 
+  const roteiro = useMemo(() => montarRoteiro(desenho), [desenho]);
+  const tocando = anim?.tocando ?? false;
+  const duracao = roteiro.total;
+
+  useEffect(() => {
+    taxaRef.current = lento ? 0.5 : 1;
+  }, [lento]);
+
+  useEffect(() => {
+    if (!tocando) return;
+    let quadro = 0;
+    let ultimo = performance.now();
+    const passo = (agora: number) => {
+      const t = Math.min(tempoRef.current + ((agora - ultimo) / 1000) * taxaRef.current, duracao);
+      ultimo = agora;
+      tempoRef.current = t;
+      setAnim({ t, tocando: t < duracao });
+      if (t < duracao) quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadro);
+  }, [tocando, duracao]);
+
+  function tocar() {
+    if (roteiro.percursos.length === 0) {
+      setAviso("Desenhe uma rota saindo de um jogador para ver a jogada andar.");
+      return;
+    }
+    if (!anim || tempoRef.current >= roteiro.total) tempoRef.current = 0;
+    setSelecao(null);
+    setAnim({ t: tempoRef.current, tocando: true });
+  }
+
+  function pausar() {
+    setAnim({ t: tempoRef.current, tocando: false });
+  }
+
+  function pararAnimacao() {
+    tempoRef.current = 0;
+    setAnim(null);
+  }
+
+  function irPara(t: number) {
+    tempoRef.current = t;
+    setAnim({ t, tocando: false });
+  }
+
   /** Troca o desenho. Com `anterior`, a mudança entra no Desfazer. */
   function aplicar(novo: Desenho, anterior: Desenho | null) {
+    pararAnimacao();
     if (anterior) {
       passado.current = [...passado.current.slice(-59), anterior];
       futuro.current = [];
@@ -273,7 +343,7 @@ export function Prancheta({
   }
 
   function aoApertar(e: React.PointerEvent<SVGSVGElement>) {
-    if (arrasto.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (anim || arrasto.current || (e.pointerType === "mouse" && e.button !== 0)) return;
     const lido = lerPonto(e);
     if (!lido) return;
     const { p, dedo } = lido;
@@ -473,6 +543,17 @@ export function Prancheta({
   }
 
   function aoTeclarNoCampo(e: React.KeyboardEvent<SVGSVGElement>) {
+    if (anim) {
+      if (e.key === " ") {
+        e.preventDefault();
+        if (anim.tocando) pausar();
+        else tocar();
+      } else if (e.key === "Escape") {
+        e.stopPropagation();
+        pararAnimacao();
+      }
+      return;
+    }
     if (selecao && (e.key === "Delete" || e.key === "Backspace")) {
       e.preventDefault();
       apagarSelecionado();
@@ -543,6 +624,22 @@ export function Prancheta({
   const botaoAcao = `inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-painel-controle bg-white px-3 text-sm font-medium text-painel-tinta hover:bg-painel-fundo disabled:cursor-not-allowed disabled:opacity-40 ${foco}`;
   const descricaoCampo = `Prancheta de ${modalidade === "flag" ? "flag" : "fullpad"} com ${desenho.jogadores.length} jogadores e ${desenho.tracos.length} traços.`;
 
+  const botaoTelaCheia = (
+    <button type="button" onClick={() => setTelaCheia((t) => !t)} className={botaoAcao} aria-pressed={telaCheia}>
+      <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+        <path
+          d={telaCheia ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
+    </button>
+  );
+
   const barra = (
     <div className="space-y-2">
       <div
@@ -555,7 +652,10 @@ export function Prancheta({
             key={f}
             type="button"
             aria-pressed={ferramenta === f}
-            onClick={() => setFerramenta(f)}
+            onClick={() => {
+              pararAnimacao();
+              setFerramenta(f);
+            }}
             className={botaoFerramenta(ferramenta === f)}
           >
             <IconeFerramenta ferramenta={f} />
@@ -575,7 +675,45 @@ export function Prancheta({
           Curva
         </button>
       </div>
+      {anim ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-painel-fundo px-3 py-2">
+          <button
+            type="button"
+            onClick={anim.tocando ? pausar : tocar}
+            className={`${botaoFerramenta(true)} min-w-[7.5rem] justify-center`}
+          >
+            <IconePlay pausar={anim.tocando} />
+            {anim.tocando ? "Pausar" : anim.t >= roteiro.total ? "Repetir" : "Continuar"}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={Number(roteiro.total.toFixed(2))}
+            step={0.01}
+            value={Math.min(anim.t, roteiro.total)}
+            onChange={(e) => irPara(Number(e.target.value))}
+            aria-label="Momento da jogada"
+            aria-valuetext={`${NOMES_FASES[faseEm(roteiro, anim.t)]}, ${anim.t.toFixed(1)} de ${roteiro.total.toFixed(1)} segundos`}
+            className="h-11 min-w-[8rem] flex-1 cursor-pointer accent-forest-500"
+          />
+          <span id="prancheta-fase" className="w-28 shrink-0 text-sm font-semibold text-forest-700">{NOMES_FASES[faseEm(roteiro, anim.t)]}</span>
+          <button type="button" aria-pressed={lento} onClick={() => setLento((v) => !v)} className={botaoFerramenta(lento)}>
+            Lento
+          </button>
+          <button type="button" onClick={pararAnimacao} className={botaoAcao}>
+            <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+              <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" />
+            </svg>
+            Parar
+          </button>
+          {botaoTelaCheia}
+        </div>
+      ) : (
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] sm:flex-wrap sm:overflow-visible">
+        <button type="button" onClick={tocar} className={botaoFerramenta(true)}>
+          <IconePlay />
+          Play
+        </button>
         <button type="button" onClick={desfazer} disabled={passado.current.length === 0} className={botaoAcao}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
             <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -627,21 +765,14 @@ export function Prancheta({
         <button type="button" onClick={limparTracos} disabled={desenho.tracos.length === 0} className={botaoAcao}>
           Apagar traços
         </button>
-        <button type="button" onClick={() => setTelaCheia((t) => !t)} className={botaoAcao} aria-pressed={telaCheia}>
-          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-            <path
-              d={telaCheia ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
-        </button>
+        {botaoTelaCheia}
       </div>
-      <p className="text-sm text-painel-suave">{DICAS[ferramenta]}</p>
+      )}
+      <p className="text-sm text-painel-suave">
+        {anim
+          ? "Os jogadores fazem as rotas: motion antes do snap, o resto depois. Toque em Parar para voltar a editar."
+          : DICAS[ferramenta]}
+      </p>
       <p role="status" aria-live="polite" className={aviso ? "text-sm font-semibold text-forest-700" : "sr-only"}>
         {aviso ?? ""}
       </p>
@@ -652,9 +783,10 @@ export function Prancheta({
     <CampoJogada
       ref={svgRef}
       modalidade={modalidade}
-      desenho={desenho}
-      selecao={selecao}
-      rascunho={rascunho}
+      desenho={anim ? desenhoNoTempo(desenho, roteiro, anim.t) : desenho}
+      selecao={anim ? null : selecao}
+      rascunho={anim ? null : rascunho}
+      atenuarTracos={Boolean(anim)}
       titulo={descricaoCampo}
       tabIndex={0}
       onPointerDown={aoApertar}
@@ -663,7 +795,7 @@ export function Prancheta({
       onPointerCancel={(e) => aoSoltar(e, true)}
       onKeyDown={aoTeclarNoCampo}
       className={`block h-auto select-none rounded-xl border border-painel-linha ${foco} ${
-        ferramenta === "mover" ? "cursor-default" : "cursor-crosshair"
+        anim || ferramenta === "mover" ? "cursor-default" : "cursor-crosshair"
       } ${telaCheia ? "" : "w-full"}`}
       style={{
         touchAction: "none",
@@ -784,12 +916,12 @@ export function Prancheta({
             </div>
             <div className="flex flex-wrap gap-2">
               {compartilhavel && (
-                <button type="button" onClick={() => exportar("compartilhar")} disabled={gerando} className={botaoAcao}>
+                <button type="button" onClick={() => exportar("compartilhar")} disabled={gerando || Boolean(anim)} className={botaoAcao}>
                   <Icone nome="whatsapp" className="h-5 w-5" />
                   Compartilhar imagem
                 </button>
               )}
-              <button type="button" onClick={() => exportar("baixar")} disabled={gerando} className={botaoAcao}>
+              <button type="button" onClick={() => exportar("baixar")} disabled={gerando || Boolean(anim)} className={botaoAcao}>
                 <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
                   <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
