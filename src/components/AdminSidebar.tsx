@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icone, type NomeIcone } from "@/components/Icone";
+import { ItemInstalarApp } from "@/components/InstalarApp";
 import { LogoutButton } from "@/components/LogoutButton";
 import { SECOES_ADMIN } from "@/lib/constants";
 
@@ -253,6 +254,7 @@ export function AdminSidebar({
         </nav>
 
         <div className="border-t border-painel-linha px-3 py-3">
+          <ItemInstalarApp />
           {usuarios.paginas.length > 0 && <ul className="mb-2">{itemArea(usuarios)}</ul>}
           <div className="flex items-center justify-between gap-2 pl-3">
             <div className="min-w-0">
