@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { hojeEmBrasilia } from "@/lib/mensalidades";
+import { cadastroSchema, modalidadesDoPlano } from "@/lib/conviteSchema";
 import { ligarServicosFalsos } from "../mensalidades/servicosFalsos";
 
 // APAGA os atletas do banco: só roda quando pedem e só em banco local, como em
@@ -16,6 +17,7 @@ let sessao: typeof import("@/lib/sessaoAtleta");
 let acordos: typeof import("@/lib/acordos");
 let cobranca: typeof import("@/lib/cobranca");
 let conteudo: typeof import("@/lib/conteudoAtleta");
+let convite: typeof import("@/lib/convite");
 const mensagens: { to: string; template: { components: { parameters: { text: string }[] }[] } }[] = [];
 let recusar = false;
 const zap = createServer(async (req, res) => {
@@ -45,6 +47,7 @@ before(async () => {
   acordos = await import("@/lib/acordos");
   cobranca = await import("@/lib/cobranca");
   conteudo = await import("@/lib/conteudoAtleta");
+  convite = await import("@/lib/convite");
 });
 after(async () => {
   if (skip) return;
@@ -55,6 +58,7 @@ after(async () => {
 });
 beforeEach(async () => {
   if (skip) return;
+  await prisma.conviteAtleta.deleteMany();
   await prisma.historicoAtleta.deleteMany();
   await prisma.mensalidade.deleteMany();
   await prisma.acordo.deleteMany();
@@ -236,4 +240,82 @@ test("parcela de acordo recebe lembrete, sem repetir", { skip }, async () => {
   assert.equal(falsos.emails.length, 1);
   assert.match(falsos.emails[0].subject, /Parcela 1 de 1 do acordo vence hoje/);
   assert.equal(mensagens.length, 1);
+});
+
+const cadastro = (extra: object = {}) =>
+  cadastroSchema.parse({
+    nome: "Pessoa Nova",
+    dataNascimento: "2000-05-05",
+    cpf: "111.444.777-35",
+    email: "nova@example.com",
+    telefone: "(62) 90000-0002",
+    planoId: "flag",
+    unidades: ["defesa"],
+    posicao: "LB",
+    ...extra,
+  });
+
+test("convite: menor exige responsável com e-mail próprio, adulto exige contato", () => {
+  const menor = { nome: "Atleta Menor", dataNascimento: "2015-01-01", planoId: "flag" };
+  const campos = (d: object) => cadastroSchema.safeParse(d).error?.issues.map((i) => i.path[0]) ?? [];
+  assert.deepEqual(campos(menor), ["responsavelNome", "responsavelCpf", "responsavelTelefone", "responsavelEmail"]);
+  const resp = { responsavelNome: "Pessoa Responsável", responsavelCpf: "52998224725", responsavelTelefone: "62900000001", responsavelEmail: "resp@example.com" };
+  assert.deepEqual(campos({ ...menor, ...resp }), []);
+  assert.deepEqual(campos({ ...menor, ...resp, email: "RESP@example.com" }), ["email"]);
+  assert.deepEqual(campos({ nome: "Pessoa Adulta", dataNascimento: "2000-01-01", planoId: "flag" }), ["cpf", "telefone", "email"]);
+  assert.deepEqual(modalidadesDoPlano("academy"), ["fullpad"]);
+  assert.deepEqual(modalidadesDoPlano("fullpad-flag"), ["fullpad", "flag"]);
+});
+
+test("convite: link novo encerra o anterior, e nada entra no time sem aprovação", { skip }, async () => {
+  const a = await convite.gerarConvite("Equipe");
+  const b = await convite.gerarConvite("Equipe");
+  assert.equal(await convite.conviteDoToken(a.token), null);
+  await convite.receberCadastro(b.id, cadastro());
+  assert.equal(await prisma.atleta.count(), 0);
+  assert.deepEqual(await sessao.acessosDoEmail("nova@example.com"), []);
+
+  const [p] = await convite.cadastrosParaAprovar();
+  assert.equal(p.existente, null);
+  const escolha = { atletaId: null, planoId: "fullpad", cobrarDesde: "2027-01" };
+  // Dois cliques ao mesmo tempo criam um atleta só.
+  const r = await Promise.allSettled([convite.aprovarCadastro(p.id, escolha, "Equipe"), convite.aprovarCadastro(p.id, escolha, "Equipe")]);
+  assert.equal(r.filter((x) => x.status === "fulfilled").length, 1);
+  const [atleta, ...outros] = await prisma.atleta.findMany();
+  assert.equal(outros.length, 0);
+  assert.equal(atleta.planoId, "fullpad");
+  assert.deepEqual(atleta.modalidades, ["fullpad"]);
+  assert.equal((await sessao.acessosDoEmail("nova@example.com")).length, 1);
+  await convite.encerrarConvites();
+  assert.equal(await convite.conviteDoToken(b.token), null);
+});
+
+test("convite: quem já está no time só tem a ficha completada", { skip }, async () => {
+  const atleta = await criar({ observacoes: "não mexer", valorEspecialCents: 4000 });
+  const c = await convite.gerarConvite("Equipe");
+  await convite.receberCadastro(c.id, cadastro({ nome: "Atleta Exemplo", cpf: "52998224725", dataNascimento: "2000-01-01", email: "outro@example.com", telefone: "62900000001" }));
+  const [p] = await convite.cadastrosParaAprovar();
+  assert.equal(p.existente?.id, atleta.id);
+  // A troca de e-mail, que muda quem entra, aparece com o antes e o depois.
+  assert.deepEqual(p.linhas.map((l) => [l.rotulo, l.antes, l.depois]), [
+    ["E-mail", "atleta@example.com", "outro@example.com"],
+    ["Unidade", "vazio", "Defesa"],
+    ["Posição", "vazio", "LB"],
+  ]);
+  await assert.rejects(convite.aprovarCadastro(p.id, { atletaId: null, planoId: "flag", cobrarDesde: "2030-01" }, "Equipe"), /mudou/);
+  await convite.aprovarCadastro(p.id, { atletaId: atleta.id, planoId: "flag", cobrarDesde: "2030-01" }, "Equipe");
+  const depois = await prisma.atleta.findUniqueOrThrow({ where: { id: atleta.id } });
+  assert.deepEqual(
+    [depois.planoId, depois.cobrarDesde, depois.valorEspecialCents, depois.observacoes, depois.posicao, depois.modalidades],
+    ["fullpad", "2026-01", 4000, "não mexer", "LB", ["fullpad"]]
+  );
+  assert.equal(await prisma.cadastroPendente.count(), 0);
+});
+
+test("código da equipe: só para quem tem acesso, e entra uma vez", { skip }, async () => {
+  const menor = await criar({ dataNascimento: new Date("2015-01-01"), responsavelNome: "Pessoa Responsável", responsavelEmail: "resp@example.com" });
+  assert.deepEqual(convite.contatosDeAcesso(menor).map((x) => [x.quem, x.veMensalidades]), [["atleta", false], ["responsavel", true]]);
+  const codigo = await sessao.criarCodigo("resp@example.com", sessao.VALIDADE_CODIGO_EQUIPE_MS);
+  assert.ok(await sessao.entrarComCodigo("resp@example.com", codigo!));
+  assert.equal(await sessao.entrarComCodigo("resp@example.com", codigo!), null);
 });

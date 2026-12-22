@@ -24,6 +24,7 @@ export const LIMITES = {
   codigoPorEmail: { acao: "codigo-email", limite: 5, janelaMs: HORA },
   codigoPorIp: { acao: "codigo-ip", limite: 40, janelaMs: HORA },
   entrarAtletaPorIp: { acao: "entrar-atleta-ip", limite: 60, janelaMs: HORA },
+  cadastroPorIp: { acao: "cadastro-atleta-ip", limite: 60, janelaMs: HORA },
   loginPorIp: { acao: "login-ip", limite: 20, janelaMs: 15 * MINUTO },
 } as const;
 

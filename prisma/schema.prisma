@@ -498,3 +498,27 @@ model SessaoAtleta {
 
   @@index([expiraEm])
 }
+
+// Link que a equipe manda pro atleta preencher o próprio cadastro. Só abre o
+// formulário: não dá acesso a nada do site.
+model ConviteAtleta {
+  id        String             @id @default(cuid())
+  token     String             @unique
+  criadoPor String
+  criadoEm  DateTime           @default(now())
+  expiraEm  DateTime
+  cadastros CadastroPendente[]
+}
+
+// O que veio pelo convite, até alguém da equipe aprovar ou recusar. Depois
+// disso a linha é apagada.
+model CadastroPendente {
+  id        String        @id @default(cuid())
+  conviteId String
+  convite   ConviteAtleta @relation(fields: [conviteId], references: [id], onDelete: Cascade)
+  dados     Json
+  criadoEm  DateTime      @default(now())
+
+  @@index([conviteId])
+  @@index([criadoEm])
+}
