@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Goiás F.A.",
+  "short_name": "Goiás F.A.",
+  "description": "Notícias, agenda, seletiva e loja do Goiás F.A.",
+  "start_url": "/",
+  "scope": "/",
+  "background_color": "#f7f8f6",
+  "theme_color": "#001f0b",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/app/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/app/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/app/icone-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

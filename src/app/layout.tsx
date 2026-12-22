@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -37,7 +37,19 @@ export const metadata: Metadata = {
     locale: "pt_BR",
     type: "website",
   },
+  // Web app: dá para instalar o site na tela do celular ou do computador. A
+  // área do atleta e o painel têm cada um o seu, que abre direto neles.
+  manifest: "/app/site.webmanifest",
+  appleWebApp: { capable: true, title: "Goiás F.A.", statusBarStyle: "default" },
 };
+
+export const viewport: Viewport = { themeColor: "#001f0b" };
+
+// Guarda o pedido de instalação do navegador mesmo que ele chegue antes de a
+// página terminar de carregar (src/components/InstalarApp.tsx). Na área do
+// atleta e no painel o site mostra o próprio botão, então ali o aviso
+// automático do navegador fica de fora.
+const PEDIDO_DE_INSTALACAO = `window.addEventListener("beforeinstallprompt",function(e){if(/^\\/(atleta|admin)(\\/|$)/.test(location.pathname))e.preventDefault();window.__pedidoInstalacao=e;});`;
 
 export default function RootLayout({
   children,
@@ -46,6 +58,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PEDIDO_DE_INSTALACAO }} />
+      </head>
       <body
         className={`${inter.variable} ${montserrat.variable} ${anton.variable} font-sans antialiased bg-chalk text-ink`}
       >

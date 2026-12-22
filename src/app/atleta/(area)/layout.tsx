@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { MenuAtleta } from "@/components/atleta/MenuAtleta";
+import { FaixaInstalarApp } from "@/components/InstalarApp";
 import { getAcessos } from "@/lib/sessaoAtleta";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,10 @@ export default async function AreaLayout({ children }: { children: React.ReactNo
       <Suspense>
         <MenuAtleta atletas={acessos.map((a) => ({ id: a.atleta.id, nome: a.atleta.nome }))} />
       </Suspense>
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6">{children}</main>
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6">
+        <FaixaInstalarApp />
+        {children}
+      </main>
     </>
   );
 }

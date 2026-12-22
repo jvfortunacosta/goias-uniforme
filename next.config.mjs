@@ -37,6 +37,12 @@ const nextConfig = {
   poweredByHeader: false,
   // A raiz é esta pasta, mesmo que exista outro package-lock.json acima dela.
   outputFileTracingRoot: import.meta.dirname,
+  // Metadados sempre no <head>, para todo navegador. Por padrão o Next 15
+  // manda essas tags no corpo das páginas montadas na hora, e aí o Chrome não
+  // acha o manifesto (o site não pode ser instalado como app) e o iPhone não
+  // pega o ícone nem o nome. Só a página de notícia busca dados para o título,
+  // e ela precisa deles para mostrar a notícia, então quase não pesa.
+  htmlLimitedBots: /.*/,
   images: {
     // Imagens de produto vêm do bucket público do Cloudflare R2 (domínio variável
     // conforme o bucket configurado) ou de /public em desenvolvimento local.
