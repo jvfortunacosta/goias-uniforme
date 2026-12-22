@@ -22,6 +22,7 @@ import {
   type Jogador,
   type Lado,
   type Modalidade,
+  type Nota,
   type Ponto,
   type TipoTraco,
   type Traco,
@@ -30,8 +31,9 @@ import { bolaNoTempo, desenhoNoTempo, faseEm, montarRoteiro, type Fase } from "@
 import { aplicarFormacao, FORMACOES, modeloPorChave } from "@/lib/playbookFormacoes";
 import { comprimento, distancia, distanciaALinha, prenderNaGrade, simplificarAte } from "@/lib/playbookGeometria";
 import { baixarArquivo, gerarImagem, nomeDoArquivo, podeCompartilharArquivo } from "@/lib/playbookImagem";
+import { caixaDaNota, pontaDaNota } from "@/lib/playbookNotas";
 
-type Ferramenta = "mover" | TipoTraco;
+type Ferramenta = "mover" | TipoTraco | "nota";
 
 type Arrasto =
   | { tipo: "jogador"; pointerId: number; id: string; inicio: Ponto; original: Desenho; moveu: boolean }
@@ -42,7 +44,21 @@ type Arrasto =
       pontos: Ponto[];
       sobreJogador: string | null;
     }
-  | { tipo: "grade"; pointerId: number; rota: RotaNaGrade; comecou: boolean; moveu: boolean; apertou: Ponto };
+  | { tipo: "grade"; pointerId: number; rota: RotaNaGrade; comecou: boolean; moveu: boolean; apertou: Ponto }
+  | {
+      tipo: "nota";
+      pointerId: number;
+      id: string;
+      /** "nova" é o balão que está nascendo: ainda não entrou no Desfazer. */
+      parte: "caixa" | "ponta" | "nova";
+      inicio: Ponto;
+      original: Desenho;
+      moveu: boolean;
+      /** Jogador onde o balão novo começou: a ponta aponta para ele. */
+      sobre: string | null;
+    };
+
+type ArrastoNota = Extract<Arrasto, { tipo: "nota" }>;
 
 /** Traço que está sendo montado ponto a ponto, com a grade ligada. */
 type RotaNaGrade = { base: Omit<Traco, "pontos">; inicio: Ponto };
@@ -57,6 +73,7 @@ const DICAS: Record<Ferramenta, string> = {
   motion: "Desenhe o motion antes do snap. Para a rota depois dele, comece no fim do zigue-zague.",
   zona: "Desenhe do defensor até a área que ele cobre.",
   bola: "Desenhe o caminho da bola. O primeiro é o snap, saindo do center; os outros são os passes. O número mostra a ordem.",
+  nota: "Toque no campo para pôr um balão de texto. Para ele apontar para alguém, arraste de quem ele aponta até onde fica o texto.",
 };
 
 const foco = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500";
@@ -81,6 +98,9 @@ function IconeFerramenta({ ferramenta }: { ferramenta: Ferramenta }) {
   const comum = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   let desenho: React.ReactNode;
   switch (ferramenta) {
+    case "nota":
+      desenho = <path {...comum} d="M4 5h16v10h-9l-4.5 4v-4H4z" />;
+      break;
     case "mover":
       desenho = <path {...comum} d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3" />;
       break;
@@ -203,6 +223,7 @@ export function Prancheta({
   const arrasto = useRef<Arrasto | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const funcaoRef = useRef<HTMLTextAreaElement>(null);
+  const notaRef = useRef<HTMLTextAreaElement>(null);
   const rotuloRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setCompartilhavel(podeCompartilharArquivo()), []);
@@ -349,7 +370,7 @@ export function Prancheta({
 
   function selecaoAindaExiste(d: Desenho, s: Selecao): Selecao {
     if (!s) return null;
-    const lista = s.tipo === "jogador" ? d.jogadores : d.tracos;
+    const lista = s.tipo === "jogador" ? d.jogadores : s.tipo === "nota" ? (d.notas ?? []) : d.tracos;
     return lista.some((x) => x.id === s.id) ? s : null;
   }
 
@@ -411,6 +432,69 @@ export function Prancheta({
   }
 
   /**
+   * Balão no ponto. A bolinha da ponta só pega no balão selecionado: assim
+   * ela não rouba o toque do jogador para quem aponta.
+   */
+  function notaEm(p: Ponto, dedo: number): { nota: Nota; parte: "caixa" | "ponta" } | undefined {
+    const notas = desenhoRef.current.notas ?? [];
+    const selecionada = selecao?.tipo === "nota" ? notas.find((n) => n.id === selecao.id) : undefined;
+    if (selecionada?.ponta && pontaDaNota(selecionada) && distancia(p, selecionada.ponta) <= Math.max(0.8, dedo * 0.8)) {
+      return { nota: selecionada, parte: "ponta" };
+    }
+    // De trás para a frente: o último balão desenhado fica por cima.
+    for (let i = notas.length - 1; i >= 0; i--) {
+      const n = notas[i];
+      if (n.texto.trim() === "" && n.id !== selecionada?.id) continue;
+      const c = caixaDaNota(n);
+      if (p[0] >= c.esquerda - 0.2 && p[0] <= c.direita + 0.2 && p[1] >= c.baixo - 0.2 && p[1] <= c.cima + 0.2) {
+        return { nota: n, parte: "caixa" };
+      }
+    }
+    return undefined;
+  }
+
+  const prenderNoCampo = ([x, y]: Ponto): Ponto => [
+    arredondar(Math.min(Math.max(x, 0), campo.largura)),
+    arredondar(Math.min(Math.max(y, -campo.atras), campo.frente)),
+  ];
+
+  /** O balão inteiro fica dentro do campo, também depois de o texto crescer. */
+  function encaixarNota(n: Nota): Nota {
+    const c = caixaDaNota(n);
+    const x = Math.min(Math.max(n.x, c.largura / 2), campo.largura - c.largura / 2);
+    const y = Math.min(Math.max(n.y, -campo.atras + c.altura / 2), campo.frente - c.altura / 2);
+    return { ...n, x: arredondar(x), y: arredondar(y) };
+  }
+
+  /** Ponta na borda do jogador, virada para o balão, sem cobrir a letra dele. */
+  function pontaNoJogador(j: Jogador, caixa: Ponto): Ponto {
+    const dx = caixa[0] - j.x;
+    const dy = caixa[1] - j.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const r = RAIO_JOGADOR + 0.2;
+    return prenderNoCampo([j.x + (dx / d) * r, j.y + (dy / d) * r]);
+  }
+
+  /** Balão que está nascendo, com a caixa no ponto dado. */
+  function colocarNovaNota(a: ArrastoNota, caixa: Ponto, comPonta: boolean): Desenho {
+    const j = a.sobre ? a.original.jogadores.find((x) => x.id === a.sobre) : undefined;
+    let nota = encaixarNota({ id: a.id, texto: "", x: caixa[0], y: caixa[1], ponta: null });
+    if (comPonta) nota = { ...nota, ponta: j ? pontaNoJogador(j, [nota.x, nota.y]) : prenderNoCampo(a.inicio) };
+    return { ...a.original, notas: [...(a.original.notas ?? []), nota] };
+  }
+
+  function moverNota(original: Desenho, id: string, parte: "caixa" | "ponta", delta: Ponto): Desenho {
+    return {
+      ...original,
+      notas: (original.notas ?? []).map((n) => {
+        if (n.id !== id) return n;
+        if (parte === "ponta" && n.ponta) return { ...n, ponta: prenderNoCampo([n.ponta[0] + delta[0], n.ponta[1] + delta[1]]) };
+        return encaixarNota({ ...n, x: n.x + delta[0], y: n.y + delta[1] });
+      }),
+    };
+  }
+
+  /**
    * Traço cujo fim está mais perto do ponto: o próximo traço pode continuar
    * dele. A bola só continua de outro caminho da bola, e rota nenhuma sai dele.
    */
@@ -435,6 +519,51 @@ export function Prancheta({
     const { p, dedo } = lido;
     e.preventDefault();
     svgRef.current?.focus({ preventScroll: true });
+
+    // Os balões ficam por cima de tudo: tocar num deles pega o balão.
+    if (ferramenta === "mover" || ferramenta === "nota") {
+      const achada = notaEm(p, dedo);
+      if (achada) {
+        svgRef.current?.setPointerCapture(e.pointerId);
+        arrasto.current = {
+          tipo: "nota",
+          pointerId: e.pointerId,
+          id: achada.nota.id,
+          parte: achada.parte,
+          inicio: p,
+          original: desenhoRef.current,
+          moveu: false,
+          sobre: null,
+        };
+        setSelecao({ tipo: "nota", id: achada.nota.id });
+        return;
+      }
+    }
+
+    if (ferramenta === "nota") {
+      const d = desenhoRef.current;
+      if ((d.notas?.length ?? 0) >= LIMITES.notas) {
+        setAviso(`Chegou ao limite de ${LIMITES.notas} balões nesta jogada.`);
+        return;
+      }
+      svgRef.current?.setPointerCapture(e.pointerId);
+      const a: ArrastoNota = {
+        tipo: "nota",
+        pointerId: e.pointerId,
+        id: novoId(),
+        parte: "nova",
+        inicio: p,
+        original: d,
+        moveu: false,
+        sobre: jogadorEm(p, dedo)?.id ?? null,
+      };
+      arrasto.current = a;
+      const comNova = colocarNovaNota(a, p, false);
+      desenhoRef.current = comNova;
+      setDesenho(comNova);
+      setSelecao({ tipo: "nota", id: a.id });
+      return;
+    }
 
     if (ferramenta === "mover") {
       const j = jogadorEm(p, dedo);
@@ -537,7 +666,7 @@ export function Prancheta({
     ];
     const encosta = ([px, py]: Ponto) => ancoras.some(([ax, ay]) => Math.hypot(px - ax, py - ay) <= RAIO_JOGADOR + 0.6);
     return {
-      v: 1,
+      ...original,
       jogadores: original.jogadores.map((x) => (x.id === id ? { ...x, x: arredondar(nx), y: arredondar(ny) } : x)),
       tracos: original.tracos.map((t) => {
         if (t.tipo === "bola") {
@@ -566,6 +695,16 @@ export function Prancheta({
       if (a.moveu) setMira(prenderNaGrade(p, a.rota.inicio, campo));
       return;
     }
+    if (a.tipo === "nota") {
+      const delta: Ponto = [p[0] - a.inicio[0], p[1] - a.inicio[1]];
+      // O balão novo só ganha ponta quando o dedo anda de verdade.
+      if (!a.moveu && Math.hypot(delta[0], delta[1]) < (a.parte === "nova" ? 0.9 : 0.2)) return;
+      a.moveu = true;
+      const novo = a.parte === "nova" ? colocarNovaNota(a, p, true) : moverNota(a.original, a.id, a.parte, delta);
+      desenhoRef.current = novo;
+      setDesenho(novo);
+      return;
+    }
     if (a.tipo === "jogador") {
       const delta: Ponto = [p[0] - a.inicio[0], p[1] - a.inicio[1]];
       if (!a.moveu && Math.hypot(delta[0], delta[1]) < 0.2) return;
@@ -588,6 +727,29 @@ export function Prancheta({
 
     if (a.tipo === "jogador") {
       if (a.moveu) aplicar(desenhoRef.current, a.original);
+      return;
+    }
+
+    if (a.tipo === "nota") {
+      if (a.parte !== "nova") {
+        if (a.moveu) aplicar(desenhoRef.current, a.original);
+        return;
+      }
+      if (cancelado) {
+        aplicar(a.original, null);
+        setSelecao(null);
+        return;
+      }
+      let novo = desenhoRef.current;
+      if (!a.moveu) {
+        // Um toque: em cima de um jogador, o balão vai para cima dele e aponta
+        // para ele; no campo vazio, fica ali mesmo, sem ponta.
+        const j = a.sobre ? a.original.jogadores.find((x) => x.id === a.sobre) : undefined;
+        novo = j ? colocarNovaNota(a, [j.x, j.y + 3.2], true) : colocarNovaNota(a, a.inicio, false);
+      }
+      aplicar(novo, a.original);
+      setSelecao({ tipo: "nota", id: a.id });
+      setTimeout(() => notaRef.current?.focus(), 0);
       return;
     }
 
@@ -629,9 +791,11 @@ export function Prancheta({
   function apagarSelecionado() {
     if (!selecao) return;
     const d = desenhoRef.current;
-    if (selecao.tipo === "jogador") {
+    if (selecao.tipo === "nota") {
+      salvarPasso({ ...d, notas: (d.notas ?? []).filter((n) => n.id !== selecao.id) });
+    } else if (selecao.tipo === "jogador") {
       salvarPasso({
-        v: 1,
+        ...d,
         jogadores: d.jogadores.filter((j) => j.id !== selecao.id),
         tracos: d.tracos.filter((t) => t.jogadorId !== selecao.id),
       });
@@ -710,11 +874,17 @@ export function Prancheta({
   function mudarJogador(id: string, mudanca: Partial<Jogador>, comPasso: boolean) {
     const d = desenhoRef.current;
     const novo: Desenho = {
-      v: 1,
+      ...d,
       jogadores: d.jogadores.map((j) => (j.id === id ? { ...j, ...mudanca } : j)),
       // A cor do jogador vale para as rotas dele.
       tracos: mudanca.cor ? d.tracos.map((t) => (t.jogadorId === id ? { ...t, cor: mudanca.cor! } : t)) : d.tracos,
     };
+    aplicar(novo, comPasso ? d : null);
+  }
+
+  function mudarNota(id: string, mudanca: Partial<Nota>, comPasso: boolean) {
+    const d = desenhoRef.current;
+    const novo: Desenho = { ...d, notas: (d.notas ?? []).map((n) => (n.id === id ? encaixarNota({ ...n, ...mudanca }) : n)) };
     aplicar(novo, comPasso ? d : null);
   }
 
@@ -757,6 +927,10 @@ export function Prancheta({
       e.preventDefault();
       const passo = e.shiftKey ? 2 : 0.5;
       salvarPasso(moverJogador(desenhoRef.current, selecao.id, [dir[0] * passo, dir[1] * passo]));
+    } else if (dir && selecao?.tipo === "nota") {
+      e.preventDefault();
+      const passo = e.shiftKey ? 2 : 0.5;
+      salvarPasso(moverNota(desenhoRef.current, selecao.id, "caixa", [dir[0] * passo, dir[1] * passo]));
     }
   }
 
@@ -878,7 +1052,7 @@ export function Prancheta({
           </svg>
           Grade
         </button>
-        {(["mover", ...TIPOS_TRACO.map((t) => t.valor)] as Ferramenta[]).map((f) => (
+        {(["mover", ...TIPOS_TRACO.map((t) => t.valor), "nota"] as Ferramenta[]).map((f) => (
           <button
             key={f}
             type="button"
@@ -891,7 +1065,7 @@ export function Prancheta({
             className={botaoFerramenta(ferramenta === f)}
           >
             <IconeFerramenta ferramenta={f} />
-            {f === "mover" ? "Mover" : TIPOS_TRACO.find((t) => t.valor === f)!.label}
+            {f === "mover" ? "Mover" : f === "nota" ? "Balão" : TIPOS_TRACO.find((t) => t.valor === f)!.label}
           </button>
         ))}
         <button
@@ -1032,7 +1206,7 @@ export function Prancheta({
             }. As opções pontilhadas ficam só no desenho. Toque em Parar para voltar a editar.`
           : rota
             ? "Toque em cada ponto. Para terminar, toque de novo no último ponto ou em Concluir traço."
-            : grade && ferramenta !== "mover"
+            : grade && ferramenta !== "mover" && ferramenta !== "nota"
               ? "Toque no jogador e depois em cada ponto: trava de jarda em jarda. Para desenhar livre, desligue a Grade."
               : DICAS[ferramenta]}
       </p>
@@ -1200,6 +1374,53 @@ export function Prancheta({
     </div>
   ) : null;
 
+  const notaSel = selecao?.tipo === "nota" ? desenho.notas?.find((n) => n.id === selecao.id) : undefined;
+  const painelNota =
+    notaSel && !anim ? (
+      <div className="space-y-2 rounded-xl border border-painel-linha bg-white p-3">
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="prancheta-nota" className="text-sm font-semibold">
+            Texto do balão
+          </label>
+          <button type="button" onClick={() => setSelecao(null)} className={`${botaoSecundario} px-3`}>
+            Fechar
+          </button>
+        </div>
+        <textarea
+          id="prancheta-nota"
+          ref={notaRef}
+          rows={2}
+          maxLength={LIMITES.nota}
+          value={notaSel.texto}
+          onChange={(e) => mudarNota(notaSel.id, { texto: e.target.value }, false)}
+          placeholder="Ex.: Ler o safety. Se ele subir, vai de go."
+          className={`${campoTexto} min-h-[4rem] py-2`}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-forest-700"
+              checked={Boolean(notaSel.ponta)}
+              onChange={(e) => {
+                const c = caixaDaNota(notaSel);
+                const y = c.baixo - 2.5 >= -campo.atras ? c.baixo - 2.5 : c.cima + 2.5;
+                mudarNota(notaSel.id, { ponta: e.target.checked ? prenderNoCampo([notaSel.x, y]) : null }, true);
+              }}
+            />
+            Com ponta
+          </label>
+          <button type="button" onClick={apagarSelecionado} className={`${botaoSecundario} px-3`}>
+            Apagar balão
+          </button>
+        </div>
+        <p className="text-sm text-painel-suave">
+          Arraste o balão para mudar de lugar. Com ele selecionado, arraste a bolinha amarela para mudar para onde a ponta
+          aponta.
+        </p>
+      </div>
+    ) : null;
+
   const funcoes = (["ataque", "defesa"] as Lado[])
     .map((lado) => ({ lado, jogadores: desenho.jogadores.filter((j) => j.lado === lado) }))
     .filter((g) => g.jogadores.length > 0);
@@ -1214,6 +1435,7 @@ export function Prancheta({
           className="fixed inset-0 z-50 flex flex-col gap-2 bg-white p-2 sm:p-3"
         >
           {barra}
+          {painelNota}
           <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">{quadro}</div>
           {modalidade === "fullpad" && (
             <p className="text-center text-xs text-painel-suave sm:hidden">Vire o celular de lado para o campo ficar maior.</p>
@@ -1226,6 +1448,7 @@ export function Prancheta({
             <div className="mx-auto" style={{ maxWidth: `calc(72vh * ${proporcao.toFixed(3)})` }}>
               {quadro}
             </div>
+            {painelNota}
             <div className="flex flex-wrap gap-2">
               {compartilhavel && (
                 <button type="button" onClick={() => exportar("compartilhar")} disabled={gerando || Boolean(anim)} className={botaoAcao}>

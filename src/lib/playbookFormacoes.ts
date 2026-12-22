@@ -213,7 +213,7 @@ export function jogadoresDoModelo(modelo: ModeloFormacao): Jogador[] {
 export function aplicarFormacao(desenho: Desenho, modelo: ModeloFormacao): Desenho {
   const sai = new Set(desenho.jogadores.filter((j) => j.lado === modelo.lado).map((j) => j.id));
   return {
-    v: 1,
+    ...desenho,
     jogadores: [...desenho.jogadores.filter((j) => !sai.has(j.id)), ...jogadoresDoModelo(modelo)],
     tracos: desenho.tracos.filter((t) => t.jogadorId === null || !sai.has(t.jogadorId)),
   };
