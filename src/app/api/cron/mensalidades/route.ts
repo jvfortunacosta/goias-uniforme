@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { avisarParcelas } from "@/lib/acordos";
 import { rodarRotinaDiaria } from "@/lib/cobranca";
 import { segredoConfere } from "@/lib/segredo";
 
@@ -12,7 +13,8 @@ export async function GET(req: NextRequest) {
   if (!segredoConfere(token, process.env.CRON_SECRET)) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
-  const resumo = await rodarRotinaDiaria();
+  const mensalidades = await rodarRotinaDiaria();
+  const resumo = { ...mensalidades, parcelas: await avisarParcelas(new Date(), 10_000) };
   console.log("Rotina das mensalidades:", JSON.stringify(resumo));
   return NextResponse.json(resumo);
 }

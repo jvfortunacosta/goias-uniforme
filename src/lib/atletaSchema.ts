@@ -38,6 +38,10 @@ export const atletaSchema = z.object({
   valorEspecialCents: z.number().int().min(0).max(200_000, "Valor alto demais.").nullable().default(null),
   cobrarDesde: z.string().refine(competenciaValida, "Escolha o primeiro mês cobrado."),
   observacoes: opcional(z.string().trim().max(1000, "Observação muito longa.")),
+  posicao: z.string().trim().max(40, "Posição muito longa.").default(""),
+  modalidades: z.array(z.enum(["fullpad", "flag"])).max(2).default([]),
+  unidades: z.array(z.enum(["ataque", "defesa", "especiais"])).max(3).default([]),
+  aceitaWhatsapp: z.boolean().default(false),
 });
 
 export type DadosAtleta = z.infer<typeof atletaSchema>;

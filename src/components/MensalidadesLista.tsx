@@ -39,6 +39,7 @@ function SituacaoMes({ linha }: { linha: LinhaMes }) {
   }
   if (linha.situacao === "paga") return <Selo tom="sucesso">Pago</Selo>;
   if (linha.situacao === "isenta") return <Selo tom="neutro">Isento</Selo>;
+  if (linha.situacao === "acordo") return <Selo tom="info">Em acordo</Selo>;
   return <Selo tom="info">A vencer</Selo>;
 }
 
@@ -52,6 +53,7 @@ function quando(iso: string, hoje: string) {
 function detalhe(l: LinhaMes, hoje: string) {
   if (l.mesesAtrasados === 0 && l.pagoEm) return `${rotuloForma(l.formaPagamento) ?? "Pago"} em ${diaEMes(l.pagoEm)}`;
   if (l.situacao === "isenta" && l.mesesAtrasados === 0) return "Não será cobrado";
+  if (l.situacao === "acordo" && l.mesesAtrasados === 0) return "Cobrado nas parcelas do acordo";
   if (l.falta) return `Cadastro: falta ${l.falta}`;
   if (!l.ultimoAviso) return "Sem aviso ainda";
   return `${l.ultimoAviso.tipo === "email" ? "E-mail" : "WhatsApp"} ${quando(l.ultimoAviso.em, hoje)}`;

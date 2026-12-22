@@ -5,7 +5,7 @@ import { competenciaDoDia, competenciaValida, diaCompleto, hojeEmBrasilia, rotul
 import { carregarMes } from "@/lib/mensalidadesPainel";
 import { barrarApi } from "@/lib/sessao";
 
-const SITUACAO = { paga: "Paga", isenta: "Isenta", atrasada: "Atrasada", a_vencer: "A vencer" };
+const SITUACAO = { paga: "Paga", isenta: "Isenta", acordo: "Em acordo", atrasada: "Atrasada", a_vencer: "A vencer" };
 
 export async function GET(req: NextRequest) {
   const negado = await barrarApi("mensalidades");

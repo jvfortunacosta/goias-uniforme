@@ -21,6 +21,9 @@ export const LIMITES = {
   pixPorInscricao: { acao: "pix-inscricao", limite: 10, janelaMs: HORA },
   linkPorInscricao: { acao: "link-inscricao", limite: 10, janelaMs: HORA },
   pagamentoPorIp: { acao: "pagamento-ip", limite: 60, janelaMs: HORA },
+  codigoPorEmail: { acao: "codigo-email", limite: 5, janelaMs: HORA },
+  codigoPorIp: { acao: "codigo-ip", limite: 40, janelaMs: HORA },
+  entrarAtletaPorIp: { acao: "entrar-atleta-ip", limite: 60, janelaMs: HORA },
   loginPorIp: { acao: "login-ip", limite: 20, janelaMs: 15 * MINUTO },
 } as const;
 

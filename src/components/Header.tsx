@@ -61,6 +61,12 @@ export function Header() {
 
         <div className="flex items-center gap-2">
           <Link
+            href="/atleta"
+            className="hidden rounded-full px-3 py-2 text-sm font-medium text-chalk/70 transition-colors duration-200 hover:text-pitch lg:block"
+          >
+            Área do atleta
+          </Link>
+          <Link
             href="/meus-pedidos"
             className="hidden rounded-full px-3 py-2 text-sm font-medium text-chalk/70 transition-colors duration-200 hover:text-pitch lg:block"
           >
@@ -129,6 +135,13 @@ export function Header() {
               className="rounded-md px-3 py-2 text-sm font-medium text-chalk/80 transition-colors duration-200 hover:bg-forest-700 hover:text-pitch"
             >
               Meus pedidos
+            </Link>
+            <Link
+              href="/atleta"
+              onClick={() => setMenuAberto(false)}
+              className="rounded-md px-3 py-2 text-sm font-medium text-chalk/80 transition-colors duration-200 hover:bg-forest-700 hover:text-pitch"
+            >
+              Área do atleta
             </Link>
           </nav>
         </div>

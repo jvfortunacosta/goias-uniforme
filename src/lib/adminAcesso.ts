@@ -19,6 +19,7 @@ export const CAMINHO_SECAO: Record<string, string> = {
 const SEGMENTO_PARA_SECAO: Record<string, string> = {
   mensalidades: "mensalidades",
   atletas: "mensalidades",
+  acordos: "mensalidades",
   pedidos: "pedidos",
   produtos: "produtos",
   producao: "producao",
@@ -29,6 +30,7 @@ const SEGMENTO_PARA_SECAO: Record<string, string> = {
   agenda: "agenda",
   jogos: "agenda",
   playbook: "playbook",
+  videoteca: "playbook",
 };
 
 // Rotas que qualquer admin autenticado pode usar, independente de permissão

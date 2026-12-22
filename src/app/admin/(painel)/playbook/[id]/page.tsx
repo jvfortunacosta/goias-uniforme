@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { CabecalhoPagina } from "@/components/AdminUi";
+import { CabecalhoPagina, cartao, tituloSecao } from "@/components/AdminUi";
 import { JogadaForm } from "@/components/playbook/JogadaForm";
 import { lerDesenho, type Modalidade, type Unidade } from "@/lib/playbook";
 import { desenhoInicial, FORMACOES } from "@/lib/playbookFormacoes";
@@ -27,10 +27,14 @@ export default async function EditarJogadaPage({
   const { id } = await params;
   const { salva, copia } = await searchParams;
   const [jogada, usadas] = await Promise.all([
-    prisma.jogada.findUnique({ where: { id } }),
+    prisma.jogada.findUnique({
+      where: { id },
+      include: { estudos: { include: { atleta: { select: { nome: true } } }, orderBy: { em: "desc" } } },
+    }),
     prisma.jogada.findMany({ distinct: ["formacao"], select: { formacao: true }, take: 100 }),
   ]);
   if (!jogada) notFound();
+  const estudaram = jogada.estudos.filter((e) => e.em >= jogada.atualizadoEm);
 
   const modalidade = (jogada.modalidade === "flag" ? "flag" : "fullpad") as Modalidade;
   const unidade = jogada.unidade as Unidade;
@@ -61,6 +65,18 @@ export default async function EditarJogadaPage({
         }}
         formacoesConhecidas={sugeridas}
       />
+      {jogada.pronta && (
+        <section aria-labelledby="estudaram" className={`mt-6 p-5 ${cartao}`}>
+          <h2 id="estudaram" className={tituloSecao}>
+            Quem estudou ({estudaram.length})
+          </h2>
+          <p className="mt-1 text-[15px] text-painel-suave">
+            {estudaram.length
+              ? estudaram.map((e) => e.atleta.nome).join(", ")
+              : "Ninguém marcou esta versão ainda. Quando a jogada muda, os atletas marcam de novo."}
+          </p>
+        </section>
+      )}
     </div>
   );
 }

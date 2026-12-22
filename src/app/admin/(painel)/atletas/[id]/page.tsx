@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { botaoSecundario, CabecalhoPagina, cartao, linkAcao, Selo, tituloSecao } from "@/components/AdminUi";
+import { AcordosDoAtleta } from "@/components/AcordosDoAtleta";
 import { BotaoCobrar } from "@/components/BotaoCobrar";
 import { BotaoRegistrarPagamento } from "@/components/BotaoRegistrarPagamento";
 import { Icone, type NomeIcone } from "@/components/Icone";
@@ -22,6 +23,7 @@ import {
   situacaoDa,
   somarMeses,
 } from "@/lib/mensalidades";
+import { rotuloModalidade, rotuloUnidade } from "@/lib/playbook";
 import { prisma } from "@/lib/prisma";
 import { exigirPagina } from "@/lib/sessao";
 
@@ -59,7 +61,11 @@ export default async function FichaAtletaPage({
   const [atleta, historico] = await Promise.all([
     prisma.atleta.findUnique({
       where: { id },
-      include: { plano: true, mensalidades: { orderBy: { competencia: "asc" } } },
+      include: {
+        plano: true,
+        mensalidades: { orderBy: { competencia: "asc" } },
+        acordos: { orderBy: { criadoEm: "desc" }, include: { parcelas: { orderBy: { numero: "asc" } } } },
+      },
     }),
     prisma.historicoAtleta.findMany({
       where: { atletaId: id },
@@ -212,6 +218,27 @@ export default async function FichaAtletaPage({
         <MesesDoAtleta atletaId={id} meses={meses} valorAtualCents={valorCents} hoje={hoje} />
       </section>
 
+      <AcordosDoAtleta
+        key={abertas.map((m) => m.id).join()}
+        atletaId={id}
+        hoje={hoje}
+        atrasadas={abertas.filter((m) => m.atrasada)}
+        acordos={atleta.acordos.map((a) => ({
+          id: a.id,
+          status: a.status,
+          totalCents: a.totalCents,
+          parcelas: a.parcelas.map((p) => ({
+            id: p.id,
+            numero: p.numero,
+            valorCents: p.valorCents,
+            vencimento: paraDia(p.vencimento),
+            status: p.status,
+            pagoEm: p.pagoEm && paraDia(p.pagoEm),
+            forma: p.formaPagamento,
+          })),
+        }))}
+      />
+
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
         <section aria-labelledby="ficha-dados" className={`p-5 ${cartao}`}>
           <h2 id="ficha-dados" className={`mb-4 ${tituloSecao}`}>
@@ -250,6 +277,12 @@ export default async function FichaAtletaPage({
                 <Dado rotulo="E-mail">{atleta.email ?? <Falta />}</Dado>
               </>
             )}
+            <Dado rotulo="Em campo">
+              {[...atleta.modalidades.map(rotuloModalidade), ...atleta.unidades.map(rotuloUnidade), atleta.posicao]
+                .filter(Boolean)
+                .join(", ") || "Não informado"}
+            </Dado>
+            <Dado rotulo="Lembrete por WhatsApp">{atleta.aceitaWhatsapp ? "Autorizado" : "Não autorizado"}</Dado>
             <Dado rotulo="Cobrado desde">{mesEAno(atleta.cobrarDesde)}</Dado>
             {atleta.observacoes && (
               <Dado rotulo="Observações">

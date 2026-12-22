@@ -22,9 +22,10 @@ const csp = [
   `style-src 'self' 'unsafe-inline' ${MERCADO_PAGO.join(" ")}`,
   "img-src 'self' data: blob: https:",
   `font-src 'self' data: ${MERCADO_PAGO.join(" ")}`,
-  `connect-src 'self' https://viacep.com.br ${MERCADO_PAGO.join(" ")}`,
+  `connect-src 'self' https://viacep.com.br https://*.r2.cloudflarestorage.com ${MERCADO_PAGO.join(" ")}`,
   `frame-src https://www.youtube-nocookie.com https://www.youtube.com ${MERCADO_PAGO.join(" ")}`,
-  "media-src 'self'",
+  // Vídeos de jogada: endereços temporários do Cloudflare R2.
+  "media-src 'self' blob: https://*.r2.cloudflarestorage.com",
   "object-src 'none'",
   "base-uri 'self'",
   `form-action 'self' ${MERCADO_PAGO.join(" ")}`,
@@ -58,6 +59,7 @@ const nextConfig = {
       { source: "/admin", headers: naoIndexar },
       { source: "/admin/:path*", headers: naoIndexar },
       { source: "/api/admin/:path*", headers: naoIndexar },
+      { source: "/atleta/:path*", headers: [...naoIndexar, { key: "Cache-Control", value: "private, no-store" }] },
     ];
   },
 };

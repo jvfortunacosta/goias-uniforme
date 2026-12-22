@@ -23,7 +23,7 @@ export const SECOES_ADMIN = [
   { chave: "noticias", label: "Notícias" },
   { chave: "videos", label: "Vídeos" },
   { chave: "agenda", label: "Agenda" },
-  { chave: "playbook", label: "Playbook e prancheta" },
+  { chave: "playbook", label: "Playbook, prancheta e vídeos de jogada" },
 ] as const;
 
 export const STATUS_LABELS: Record<string, string> = {

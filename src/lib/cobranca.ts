@@ -1,5 +1,6 @@
 import type { Atleta, Mensalidade, Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+import { avisarPorWhatsApp } from "./whatsapp";
 import * as asaas from "./asaas";
 import { formatCents } from "./format";
 import { emailDeCobranca, emailDeRecibo, enviarEmail, type ResultadoEnvio } from "./mensalidadesEmail";
@@ -82,22 +83,23 @@ function clienteAsaas(a: Atleta, hoje: string) {
   return { nome: p.nome, cpf: p.cpf ?? "", email: p.email, telefone: p.telefone, referencia: a.id };
 }
 
+/** Código de quem paga no Asaas, criando o cliente se precisar. */
+export async function garantirCliente(atleta: Atleta, hoje: string): Promise<string> {
+  const faltas = pendenciasDoCadastro(dadosPagador(atleta), hoje).filter((f) => f.bloqueia);
+  if (faltas.length) throw new ErroCobranca(`Complete o cadastro de ${atleta.nome}: falta ${listarFaltas(faltas)}.`);
+
+  const existente = asaas.idAtual(atleta.asaasClienteId);
+  if (existente) return existente;
+  const clienteId = await asaas.criarCliente(clienteAsaas(atleta, hoje));
+  await prisma.atleta.update({ where: { id: atleta.id }, data: { asaasClienteId: asaas.guardarId(clienteId) } });
+  return clienteId;
+}
+
 /** Link de pagamento da mensalidade, criando a cobrança no Asaas se precisar. */
 export async function garantirLink(m: MensalidadeComAtleta, hoje: string): Promise<string | null> {
   if (asaas.modoAsaas() === "desligado") return null;
   if (m.linkPagamento && asaas.idAtual(m.asaasCobrancaId)) return m.linkPagamento;
-
-  const faltas = pendenciasDoCadastro(dadosPagador(m.atleta), hoje).filter((f) => f.bloqueia);
-  if (faltas.length) throw new ErroCobranca(`Complete o cadastro de ${m.atleta.nome}: falta ${listarFaltas(faltas)}.`);
-
-  let clienteId = asaas.idAtual(m.atleta.asaasClienteId);
-  if (!clienteId) {
-    clienteId = await asaas.criarCliente(clienteAsaas(m.atleta, hoje));
-    await prisma.atleta.update({
-      where: { id: m.atletaId },
-      data: { asaasClienteId: asaas.guardarId(clienteId) },
-    });
-  }
+  const clienteId = await garantirCliente(m.atleta, hoje);
 
   const vencimento = paraDia(m.vencimento);
   const cobranca = await asaas.criarCobranca({
@@ -178,6 +180,7 @@ async function buscar(id: string): Promise<MensalidadeComAtleta> {
 export async function registrarPagamento(id: string, dados: { dia: string; forma: string }, autor: string) {
   const m = await buscar(id);
   if (m.status === "paga") throw new ErroCobranca("Essa mensalidade já está paga.");
+  if (m.status === "acordo") throw new ErroCobranca("Esse mês está num acordo. Registre o pagamento na parcela.");
   if (dados.dia > hojeEmBrasilia()) throw new ErroCobranca("A data do pagamento não pode ser no futuro.");
 
   // Primeiro no Asaas: se falhar lá, o link continuaria cobrando quem já pagou.
@@ -425,7 +428,7 @@ export type ResumoRotina = {
  * Roda uma vez por dia: cria as mensalidades que vencem em até 5 dias e manda
  * o aviso do dia. Pode rodar de novo sem problema, nada sai repetido.
  */
-export async function rodarRotinaDiaria(agora = new Date(), limiteMs = 50_000): Promise<ResumoRotina> {
+export async function rodarRotinaDiaria(agora = new Date(), limiteMs = 35_000): Promise<ResumoRotina> {
   const inicio = Date.now();
   const hoje = hojeEmBrasilia(agora);
   const resumo: ResumoRotina = { ligada: false, criadas: 0, avisos: 0, baixas: 0, semCadastro: 0, falhas: 0 };
@@ -501,6 +504,17 @@ export async function rodarRotinaDiaria(agora = new Date(), limiteMs = 50_000): 
       data: { descricao: `E-mail da mensalidade de ${nomeDoMes(m.competencia)} ${descricaoEnvio(envio)}` },
     });
     if (saiu(envio)) resumo.avisos++;
+    await avisarPorWhatsApp({
+      atleta: m.atleta,
+      pagador,
+      mensalidadeId: m.id,
+      chave,
+      descricao: `mensalidade de ${mesEAno(m.competencia)}`,
+      valorCents: m.valorCents,
+      vencimento: paraDia(m.vencimento),
+      link: meses[0].link,
+      hoje,
+    });
   }
 
   // Quatro por vez, parando antes do limite de tempo. O que sobrar sai na
