@@ -95,6 +95,12 @@ export type Traco = {
   cor: Cor;
   curva: boolean;
   pontos: Ponto[];
+  /**
+   * Só no caminho da bola: true quando a bola não anda no Play e fica no
+   * desenho só para mostrar o snap e os passes. Vale para a jogada inteira,
+   * então todos os caminhos da bola guardam o mesmo valor.
+   */
+  parada?: boolean;
 };
 
 export type Desenho = { v: 1; jogadores: Jogador[]; tracos: Traco[] };
@@ -140,6 +146,7 @@ const tracoSchema = z.object({
   cor: z.enum(CHAVES_CORES),
   curva: z.boolean(),
   pontos: z.array(z.tuple([coordX, coordY])).min(2).max(LIMITES.pontos),
+  parada: z.boolean().optional(),
 });
 
 export const desenhoSchema = z
@@ -200,6 +207,9 @@ export function separarSituacoes(texto: string): string[] {
  * são os passes. A ordem é a da lista de traços.
  */
 export const caminhosDaBola = (d: Desenho) => d.tracos.filter((t) => t.tipo === "bola");
+
+/** Bola parada: fica no desenho e não anda no Play. Quem manda é o caminho do snap. */
+export const bolaParada = (d: Desenho) => caminhosDaBola(d)[0]?.parada === true;
 
 /**
  * Onde desenhar a bola ou o número dela: ao lado do jogador, se o ponto cair

@@ -22,6 +22,8 @@ import {
   pontosDoTraco,
   posicaoEm,
   VELOCIDADE,
+  VELOCIDADE_BOLA,
+  VELOCIDADE_BOLA_MAXIMA,
 } from "@/lib/playbookAnimacao";
 
 const valida = (desenho: unknown) => desenhoSchema.safeParse(desenho).success;
@@ -305,20 +307,74 @@ test("o caminho da bola é aceito e não faz o jogador andar", () => {
 });
 
 test("bola: o snap sai no snap e o passe chega junto com o recebedor", () => {
+  // X alinhado perto do QB, correndo reto até 19 jardas; o passe é para 16.
   const d = desenhoComPasse();
+  d.jogadores[2] = { ...d.jogadores[2], x: 14 };
+  d.tracos[0] = { ...d.tracos[0], pontos: [[14, -1], [14, 19]] };
+  d.tracos[2] = { ...d.tracos[2], pontos: [[20, -5], [14, 16]] };
   const r = montarRoteiro(d);
   assert.equal(r.voos.length, 2);
   const [snap, passe] = r.voos;
   assert.equal(snap.inicio, r.snap);
   assert.equal(snap.recebedor, "q");
   assert.equal(passe.recebedor, "x");
-  // O X chega ao ponto do passe (15 jardas) em 15 / VELOCIDADE depois do snap.
-  assert.ok(Math.abs(passe.fim - (r.inicioJogada + 15 / VELOCIDADE)) < 0.05, `chegada ${passe.fim}`);
+  // O X chega ao ponto do passe (17 jardas) em 17 / VELOCIDADE depois do snap.
+  assert.ok(Math.abs(passe.fim - (r.inicioJogada + 17 / VELOCIDADE)) < 0.05, `chegada ${passe.fim}`);
   assert.ok(passe.inicio >= snap.fim, "só lança depois de pegar o snap");
 
   const antes = bolaNoTempo(d, r, 0)!;
   assert.ok(antes[0] > 20 && Math.abs(antes[1] - -0.5) < 1, "antes do snap a bola está ao lado do center");
   const fim = bolaNoTempo(d, r, r.total)!;
-  assert.ok(Math.abs(fim[0] - 5.75) < 0.01 && Math.abs(fim[1] - 19.45) < 0.01, `no fim está com o X (${fim})`);
+  assert.ok(Math.abs(fim[0] - 14.75) < 0.01 && Math.abs(fim[1] - 19.45) < 0.01, `no fim está com o X (${fim})`);
   assert.equal(bolaNoTempo(desenhoComMotion(), montarRoteiro(desenhoComMotion()), 1), null, "jogada sem bola");
+});
+
+test("a bola anda num ritmo calmo: nunca abaixo do normal nem acima do limite", () => {
+  // Passe longo cruzando o campo: nem acelerando dá para chegar junto, então
+  // ele vai no limite e pega o X mais à frente.
+  for (const d of [desenhoComPasse(), espelharDesenho(desenhoComPasse(), CAMPOS.fullpad.largura)]) {
+    const r = montarRoteiro(d);
+    for (const v of r.voos) {
+      const velocidade = comprimento(v.pontos) / (v.fim - v.inicio);
+      assert.ok(velocidade >= VELOCIDADE_BOLA - 1e-6 && velocidade <= VELOCIDADE_BOLA_MAXIMA + 1e-6, `velocidade ${velocidade}`);
+    }
+    assert.equal(r.voos[1].recebedor, "x");
+  }
+});
+
+test("bola parada: fica no desenho, não anda no Play e passa pelo flip e pelo salvar", () => {
+  const d = desenhoComPasse();
+  d.tracos = d.tracos.map((t) => (t.tipo === "bola" ? { ...t, parada: true } : t));
+  const salvo = desenhoSchema.parse(JSON.parse(JSON.stringify(d)));
+  assert.ok(salvo.tracos.filter((t) => t.tipo === "bola").every((t) => t.parada === true), "o salvar guarda a escolha");
+  const r = montarRoteiro(salvo);
+  assert.equal(r.voos.length, 0);
+  assert.equal(bolaNoTempo(salvo, r, r.total / 2), null);
+  assert.deepEqual(r.percursos.map((p) => p.jogadorId), ["x"], "os jogadores andam normalmente");
+  const virada = espelharDesenho(salvo, CAMPOS.fullpad.largura);
+  assert.ok(virada.tracos.filter((t) => t.tipo === "bola").every((t) => t.parada === true), "o flip guarda a escolha");
+  // Jogada antiga, sem o campo: bola animada, como antes.
+  assert.equal(montarRoteiro(desenhoComPasse()).voos.length, 2);
+});
+
+test("o snap vai para o QB mesmo quando ele recua logo depois do snap", () => {
+  const d = desenhoComPasse();
+  d.tracos.push({ id: "drop", jogadorId: "q", tipo: "rota", cor: "preto", curva: false, pontos: [[20, -5], [20, -9]] });
+  const r = montarRoteiro(d);
+  const [snap, passe] = r.voos;
+  assert.equal(snap.recebedor, "q");
+  // Quando o passe sai, a bola está na mão do QB, onde ele estiver no recuo.
+  const qb = desenhoNoTempo(d, r, passe.inicio).jogadores.find((j) => j.id === "q")!;
+  const naMao = bolaNoTempo(d, r, passe.inicio)!;
+  assert.ok(Math.abs(naMao[0] - (qb.x + 0.75)) < 0.01 && Math.abs(naMao[1] - (qb.y + 0.45)) < 0.01, `bola ${naMao}, QB ${qb.x},${qb.y}`);
+  assert.ok(qb.y < -5.5, "o QB já recuou");
+});
+
+test("passe desenhado ao lado da rota ainda vai para o recebedor", () => {
+  const d = desenhoComPasse();
+  d.tracos[2] = { ...d.tracos[2], pontos: [[20, -5], [8.5, 14]] };
+  const r = montarRoteiro(d);
+  assert.equal(r.voos[1].recebedor, "x", "3,5 jardas ao lado da rota do X");
+  const fim = bolaNoTempo(d, r, r.total)!;
+  assert.ok(Math.abs(fim[0] - 5.75) < 0.01 && Math.abs(fim[1] - 19.45) < 0.01, `a bola termina com o X (${fim})`);
 });

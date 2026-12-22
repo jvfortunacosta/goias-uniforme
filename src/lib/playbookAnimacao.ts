@@ -1,4 +1,4 @@
-import { aoLadoDoJogador, caminhosDaBola, type Desenho, type Ponto, type TipoTraco, type Traco } from "./playbook";
+import { aoLadoDoJogador, bolaParada, caminhosDaBola, type Desenho, type Ponto, type TipoTraco, type Traco } from "./playbook";
 import { comprimento, distancia } from "./playbookGeometria";
 
 // Animação da jogada: cada jogador percorre os traços que saem dele. O motion
@@ -14,12 +14,20 @@ const FATOR_MOTION = 0.6;
 const PAUSA_INICIAL = 0.4;
 const PAUSA_SNAP = 0.5;
 const PAUSA_FINAL = 0.8;
-/** Jardas por segundo da bola no ar. */
-export const VELOCIDADE_BOLA = 15;
+/**
+ * Jardas por segundo da bola no ar. De verdade ela é bem mais rápida que os
+ * jogadores, mas no desenho fica difícil de acompanhar: a comissão pediu a
+ * bola num ritmo parecido com o dos recebedores.
+ */
+export const VELOCIDADE_BOLA = 8;
+/** Até onde o passe acelera para chegar junto com o recebedor. */
+export const VELOCIDADE_BOLA_MAXIMA = 12;
 /** Tempo mínimo com a bola na mão antes do passe seguinte. */
-const NA_MAO = 0.4;
-/** Distância em que o recebedor alcança a bola. */
+const NA_MAO = 0.25;
+/** Distância em que quem está parado alcança a bola. */
 const ALCANCE = 2;
+/** Até essa distância do fim do passe, a rota de um jogador faz dele o recebedor. */
+const ALCANCE_DO_PASSE = 6;
 /** A bola na mão fica ao lado do jogador, sem cobrir a letra. */
 const NA_MAO_DESLOCAMENTO: Ponto = [0.75, 0.45];
 
@@ -156,7 +164,7 @@ export function montarRoteiro(desenho: Desenho): Roteiro {
     total: fimDosJogadores + PAUSA_FINAL,
     voos: [],
   };
-  r.voos = montarVoos(desenho, r);
+  r.voos = bolaParada(desenho) ? [] : montarVoos(desenho, r);
   const fimDaBola = Math.max(0, ...r.voos.map((v) => v.fim));
   r.fimJogada = Math.max(fimDosJogadores, fimDaBola);
   r.total = r.fimJogada + PAUSA_FINAL;
@@ -173,16 +181,38 @@ function posicaoDoJogador(desenho: Desenho, r: Roteiro, id: string, t: number): 
 
 const somar = (a: Ponto, b: Ponto): Ponto => [a[0] + b[0], a[1] + b[1]];
 
-/** Primeiro momento em que o jogador passa a até ALCANCE jardas do ponto, já correndo. */
+/**
+ * Quando o jogador, já correndo, passa mais perto do ponto. Assim o passe
+ * desenhado um pouco ao lado da rota (ou no fim de uma opção, que não anda no
+ * Play) ainda vai para ele, em vez de cair no chão.
+ */
 function quandoPassaPor(p: Percurso, r: Roteiro, alvo: Ponto): { t: number; dist: number } | null {
   if (p.depois.length < 2) return null;
   const total = comprimento(p.depois);
   let melhor: { t: number; dist: number } | null = null;
-  for (let d = 0; d <= total + 1e-9; d += 0.25) {
+  const passos = Math.ceil(total / 0.25);
+  for (let k = 0; k <= passos; k++) {
+    const d = Math.min(k * 0.25, total);
     const dist = distancia(pontoNaDistancia(p.depois, d), alvo);
-    if (dist <= ALCANCE && (!melhor || dist < melhor.dist - 1e-9)) melhor = { t: r.inicioJogada + d / VELOCIDADE, dist };
+    if (!melhor || dist < melhor.dist - 1e-9) melhor = { t: r.inicioJogada + d / VELOCIDADE, dist };
   }
-  return melhor;
+  return melhor && melhor.dist <= ALCANCE_DO_PASSE ? melhor : null;
+}
+
+/** Jogador a até ALCANCE jardas do ponto no segundo `t`, o mais perto deles. */
+function maisPerto(desenho: Desenho, r: Roteiro, ponto: Ponto, t: number, exceto: string | null): string | null {
+  let menor = ALCANCE;
+  let id: string | null = null;
+  for (const j of desenho.jogadores) {
+    if (j.id === exceto) continue;
+    const onde = posicaoDoJogador(desenho, r, j.id, t);
+    const dist = onde ? distancia(onde, ponto) : Infinity;
+    if (dist <= menor) {
+      menor = dist;
+      id = j.id;
+    }
+  }
+  return id;
 }
 
 function montarVoos(desenho: Desenho, r: Roteiro): Voo[] {
@@ -190,13 +220,19 @@ function montarVoos(desenho: Desenho, r: Roteiro): Voo[] {
   for (const [i, traco] of caminhosDaBola(desenho).entries()) {
     const pontos = pontosDoTraco(traco);
     const fimDoCaminho = pontos[pontos.length - 1];
-    const tempoNoAr = comprimento(pontos) / VELOCIDADE_BOLA;
+    const tempoCalmo = comprimento(pontos) / VELOCIDADE_BOLA;
+    const tempoRapido = comprimento(pontos) / VELOCIDADE_BOLA_MAXIMA;
     const anterior = voos[i - 1];
 
     // O primeiro caminho é o snap. Os outros são passes: saem depois que a
-    // bola chegou e, se alguém corre até o fim do caminho, chegam junto com ele.
+    // bola chegou e, se alguém corre até o fim do caminho, chegam junto com
+    // ele. Se no ritmo calmo não dá tempo, o passe acelera até o limite; se
+    // nem assim, chega um pouco depois e pega o recebedor mais à frente.
     let inicio = r.snap;
-    let alvo: string | null = null;
+    let tempoNoAr = tempoCalmo;
+    // O snap é de quem está no fim do caminho na hora do snap: o QB pode
+    // começar a recuar logo, e a bola vai atrás dele.
+    let alvo: string | null = anterior ? null : maisPerto(desenho, r, fimDoCaminho, r.snap, null);
     if (anterior) {
       inicio = anterior.fim + NA_MAO;
       const encontros = r.percursos
@@ -205,25 +241,16 @@ function montarVoos(desenho: Desenho, r: Roteiro): Voo[] {
         .filter((x): x is { id: string; passa: { t: number; dist: number } } => x.passa !== null)
         .sort((a, b) => a.passa.dist - b.passa.dist);
       if (encontros[0]) {
+        const chegaEm = encontros[0].passa.t;
         alvo = encontros[0].id;
-        inicio = Math.max(inicio, encontros[0].passa.t - tempoNoAr);
+        inicio = Math.max(inicio, chegaEm - tempoCalmo);
+        tempoNoAr = Math.max(tempoRapido, Math.min(tempoCalmo, chegaEm - inicio));
       }
     }
     const fim = inicio + tempoNoAr;
 
-    // Quem pega: o alvo do passe, ou quem estiver mais perto quando a bola chega.
-    let recebedor = alvo;
-    if (!recebedor) {
-      let menor = ALCANCE;
-      for (const j of desenho.jogadores) {
-        const onde = posicaoDoJogador(desenho, r, j.id, fim);
-        const dist = onde ? distancia(onde, fimDoCaminho) : Infinity;
-        if (dist <= menor && j.id !== anterior?.recebedor) {
-          menor = dist;
-          recebedor = j.id;
-        }
-      }
-    }
+    // Quem pega: o alvo, ou quem estiver mais perto quando a bola chega.
+    const recebedor = alvo ?? maisPerto(desenho, r, fimDoCaminho, fim, anterior?.recebedor ?? null);
     const naMaoDe = (id: string | null, t: number) => {
       const onde = id ? posicaoDoJogador(desenho, r, id, t) : null;
       return onde ? somar(onde, NA_MAO_DESLOCAMENTO) : null;
@@ -248,9 +275,8 @@ export function bolaNoTempo(desenho: Desenho, r: Roteiro, t: number): Ponto | nu
     if (t < v.inicio) return i === 0 ? v.saida : naMao(r.voos[i - 1], t);
     if (t <= v.fim) {
       const total = comprimento(v.pontos);
-      const d = (t - v.inicio) * VELOCIDADE_BOLA;
-      const s = total === 0 ? 1 : Math.min(d / total, 1);
-      const p = pontoNaDistancia(v.pontos, d);
+      const s = v.fim > v.inicio ? Math.min((t - v.inicio) / (v.fim - v.inicio), 1) : 1;
+      const p = pontoNaDistancia(v.pontos, s * total);
       const p0 = v.pontos[0];
       const pn = v.pontos[v.pontos.length - 1];
       // O desenho é a referência; a bola sai da mão de quem lança e chega na de quem pega.

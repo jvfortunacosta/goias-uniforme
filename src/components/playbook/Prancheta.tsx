@@ -7,6 +7,7 @@ import { Icone } from "@/components/Icone";
 import {
   alturaDoCampo,
   arredondar,
+  bolaParada,
   CAMPOS,
   caminhosDaBola,
   CORES,
@@ -186,6 +187,8 @@ export function Prancheta({
   const [selecao, setSelecao] = useState<Selecao>(null);
   const [rascunho, setRascunho] = useState<Traco | null>(null);
   const [grade, setGrade] = useState(false);
+  // Antes do primeiro caminho da bola, a escolha fica guardada aqui.
+  const [paradaNova, setParadaNova] = useState(false);
   const [rota, setRota] = useState<RotaNaGrade | null>(null);
   const [mira, setMira] = useState<Ponto | null>(null);
   const [telaCheia, setTelaCheia] = useState(false);
@@ -495,7 +498,9 @@ export function Prancheta({
       cor = ponta.cor;
     }
     svgRef.current?.setPointerCapture(e.pointerId);
-    const base = { id: novoId(), jogadorId, tipo: ferramenta, cor: daBola ? "preto" : cor, curva };
+    const temBola = caminhosDaBola(desenhoRef.current).length > 0;
+    const parada = daBola && (temBola ? bolaParada(desenhoRef.current) : paradaNova);
+    const base = { id: novoId(), jogadorId, tipo: ferramenta, cor: daBola ? "preto" : cor, curva, ...(parada ? { parada } : {}) };
     if (grade) {
       const comeco: Ponto = j || ponta ? inicio : [Math.round(p[0]), Math.round(p[1]) || 0];
       const nova: RotaNaGrade = { base, inicio: comeco };
@@ -675,6 +680,14 @@ export function Prancheta({
     setAviso("Jogada espelhada para o outro lado. Para voltar, use Flip de novo.");
   }
 
+  /** Bola animada ou parada no Play, para a jogada inteira. */
+  function mudarModoDaBola(parada: boolean) {
+    setParadaNova(parada);
+    const d = desenhoRef.current;
+    if (caminhosDaBola(d).length === 0 || bolaParada(d) === parada) return;
+    salvarPasso({ ...d, tracos: d.tracos.map((t) => (t.tipo === "bola" ? { ...t, parada } : t)) });
+  }
+
   /** Muda a ordem de um caminho da bola: o primeiro é o snap. */
   function mudarOrdemDaBola(id: string, posicao: number) {
     const d = desenhoRef.current;
@@ -799,6 +812,35 @@ export function Prancheta({
         : "border-painel-controle bg-white text-painel-tinta hover:bg-painel-fundo"
     }`;
   const botaoAcao = `inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-painel-controle bg-white px-3 text-sm font-medium text-painel-tinta hover:bg-painel-fundo disabled:cursor-not-allowed disabled:opacity-40 ${foco}`;
+  // Como no Playmaker: a bola anima junto com os jogadores ou fica parada,
+  // só mostrando para onde vão o snap e os passes.
+  const paradaAgora = caminhosDaBola(desenho).length > 0 ? bolaParada(desenho) : paradaNova;
+  const modoDaBola = (compacto: boolean) => (
+    <fieldset className={compacto ? "flex flex-wrap items-center gap-x-3 gap-y-1.5" : undefined}>
+      <legend className={compacto ? "float-left text-sm font-medium" : "mb-1.5 text-sm font-medium"}>Bola no Play</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {[
+          { parada: false, label: "Animada" },
+          { parada: true, label: "Parada" },
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            aria-pressed={paradaAgora === o.parada}
+            onClick={() => mudarModoDaBola(o.parada)}
+            className={botaoFerramenta(paradaAgora === o.parada)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className={compacto ? "sr-only" : "mt-1.5 text-sm text-painel-suave"}>
+        {paradaAgora
+          ? "A bola fica no desenho, só mostrando para onde vão o snap e os passes."
+          : "A bola anda junto com os jogadores: sai no snap e cada passe chega no recebedor."}
+      </p>
+    </fieldset>
+  );
   const descricaoCampo = `Prancheta de ${modalidade === "flag" ? "flag" : "fullpad"} com ${desenho.jogadores.length} jogadores e ${desenho.tracos.length} traços.`;
 
   const botaoTelaCheia = (
@@ -981,13 +1023,20 @@ export function Prancheta({
       {/* Altura fixa: a dica muda de tamanho e o campo não pode sair do lugar. */}
       <p className="min-h-[3.75rem] text-sm text-painel-suave sm:min-h-10">
         {anim
-          ? "Os jogadores fazem a jogada padrão: motion antes do snap, a rota depois, e a bola segue os caminhos dela. As opções pontilhadas ficam só no desenho. Toque em Parar para voltar a editar."
+          ? `Os jogadores fazem a jogada padrão: motion antes do snap, a rota depois${
+              caminhosDaBola(desenho).length === 0
+                ? ""
+                : bolaParada(desenho)
+                  ? ", e a bola fica parada no desenho"
+                  : ", e a bola segue os caminhos dela"
+            }. As opções pontilhadas ficam só no desenho. Toque em Parar para voltar a editar.`
           : rota
             ? "Toque em cada ponto. Para terminar, toque de novo no último ponto ou em Concluir traço."
             : grade && ferramenta !== "mover"
               ? "Toque no jogador e depois em cada ponto: trava de jarda em jarda. Para desenhar livre, desligue a Grade."
               : DICAS[ferramenta]}
       </p>
+      {ferramenta === "bola" && !anim && modoDaBola(true)}
       <p role="status" aria-live="polite" className={aviso ? "text-sm font-semibold text-forest-700" : "sr-only"}>
         {aviso ?? ""}
       </p>
@@ -1085,6 +1134,7 @@ export function Prancheta({
           Fechar
         </button>
       </div>
+      {modoDaBola(false)}
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">Ordem</legend>
         <div className="flex flex-wrap gap-1.5">
