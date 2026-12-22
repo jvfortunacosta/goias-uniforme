@@ -2,6 +2,7 @@ import type { Atleta, Mensalidade, Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { avisarPorWhatsApp } from "./whatsapp";
 import * as asaas from "./asaas";
+import { sincronizarPendentes, vincularCobrancasDaAssinatura } from "./debitoAutomatico";
 import { formatCents } from "./format";
 import { emailDeCobranca, emailDeRecibo, enviarEmail, type ResultadoEnvio } from "./mensalidadesEmail";
 import {
@@ -99,6 +100,14 @@ export async function garantirCliente(atleta: Atleta, hoje: string): Promise<str
 export async function garantirLink(m: MensalidadeComAtleta, hoje: string): Promise<string | null> {
   if (asaas.modoAsaas() === "desligado") return null;
   if (m.linkPagamento && asaas.idAtual(m.asaasCobrancaId)) return m.linkPagamento;
+  if (asaas.idAtual(m.atleta.asaasAssinaturaId)) {
+    // No débito automático a cobrança do mês vem da assinatura. Se o aviso
+    // dela se perdeu, busca agora em vez de criar outra e cobrar em dobro.
+    await vincularCobrancasDaAssinatura(m.atletaId);
+    const atual = await prisma.mensalidade.findUniqueOrThrow({ where: { id: m.id } });
+    if (atual.status !== "aberta") throw new ErroCobranca("Essa mensalidade já foi resolvida. Atualize a página.");
+    if (atual.linkPagamento && asaas.idAtual(atual.asaasCobrancaId)) return atual.linkPagamento;
+  }
   const clienteId = await garantirCliente(m.atleta, hoje);
 
   const vencimento = paraDia(m.vencimento);
@@ -267,11 +276,18 @@ export async function atualizarValor(id: string, autor: string) {
   const valorCents = valorDoAtleta(atleta);
   if (valorCents === 0) throw new ErroCobranca("O valor deste atleta é zero. Use Isentar.");
   const cobrancaId = asaas.idAtual(m.asaasCobrancaId);
-  if (cobrancaId) await asaas.excluirCobranca(cobrancaId);
-  await prisma.mensalidade.update({
-    where: { id },
-    data: { valorCents, asaasCobrancaId: null, linkPagamento: null },
-  });
+  // A cobrança do débito automático muda de valor e continua no cartão.
+  const doCartao = cobrancaId && asaas.idAtual(atleta.asaasAssinaturaId) ? await asaas.buscarCobranca(cobrancaId) : null;
+  if (cobrancaId && doCartao?.subscription && asaas.PODE_SER_COBRADA.includes(doCartao.status)) {
+    await asaas.mudarValorDaCobranca(cobrancaId, valorCents);
+    await prisma.mensalidade.update({ where: { id }, data: { valorCents } });
+  } else {
+    if (cobrancaId) await asaas.excluirCobranca(cobrancaId);
+    await prisma.mensalidade.update({
+      where: { id },
+      data: { valorCents, asaasCobrancaId: null, linkPagamento: null },
+    });
+  }
   await anotar({
     atletaId: m.atletaId,
     mensalidadeId: id,
@@ -441,6 +457,7 @@ export async function rodarRotinaDiaria(agora = new Date(), limiteMs = 35_000): 
   }
   // Sem o Asaas não há link pra mandar, então nenhum aviso automático sai.
   if (asaas.modoAsaas() === "desligado") return resumo;
+  await sincronizarPendentes(agora);
 
   const abertas = await prisma.mensalidade.findMany({
     where: {
@@ -456,7 +473,10 @@ export async function rodarRotinaDiaria(agora = new Date(), limiteMs = 35_000): 
   });
   const fila = abertas.flatMap((m) => {
     const etapa = etapaDoAviso(paraDia(m.vencimento), hoje);
-    return etapa === null ? [] : [{ m, chave: `aviso:${m.id}:${etapa}` }];
+    if (etapa === null) return [];
+    // No débito automático o cartão paga no vencimento: só avisa se passar do dia.
+    if (etapa <= 0 && asaas.idAtual(m.atleta.asaasAssinaturaId)) return [];
+    return [{ m, chave: `aviso:${m.id}:${etapa}` }];
   });
   const jaFeitos = new Set(
     (

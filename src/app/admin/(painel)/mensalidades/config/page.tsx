@@ -58,6 +58,7 @@ export default async function ConfigMensalidadesPage() {
         planos={planos.map((p) => ({ id: p.id, nome: p.nome, valorCents: p.valorCents, atletas: p._count.atletas }))}
         diaVencimento={config.diaVencimento}
         cobrancaAutomatica={config.cobrancaAutomatica}
+        debitoAutomatico={config.debitoAutomatico}
         podeLigar={modo !== "desligado"}
       />
     </div>

@@ -10,6 +10,7 @@ import { barrarApi } from "@/lib/sessao";
 const schema = z.object({
   diaVencimento: z.number().int().min(1).max(28),
   cobrancaAutomatica: z.boolean(),
+  debitoAutomatico: z.boolean().default(false),
   planos: z
     .array(
       z.object({
@@ -28,7 +29,7 @@ export async function PUT(req: NextRequest) {
   const dados = schema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Confira os valores: cada um precisa ser de pelo menos R$ 5,00.");
   const { planos, ...config } = dados.data;
-  if (config.cobrancaAutomatica && modoAsaas() === "desligado") {
+  if ((config.cobrancaAutomatica || config.debitoAutomatico) && modoAsaas() === "desligado") {
     return erro("Conecte o Asaas antes de ligar a cobrança automática.", 409);
   }
   return comErrosTratados(async () => {
@@ -42,7 +43,7 @@ export async function PUT(req: NextRequest) {
       "mensalidade.config",
       `Mensalidades: vence dia ${config.diaVencimento}, cobrança automática ${
         config.cobrancaAutomatica ? "ligada" : "desligada"
-      }, ${planos.map((p) => `${p.nome} ${formatCents(p.valorCents)}`).join(", ")}`
+      }, débito automático ${config.debitoAutomatico ? "oferecido" : "não oferecido"}, ${planos.map((p) => `${p.nome} ${formatCents(p.valorCents)}`).join(", ")}`
     );
     return NextResponse.json({ ok: true });
   });

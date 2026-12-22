@@ -5,9 +5,11 @@ import { AcordosDoAtleta } from "@/components/AcordosDoAtleta";
 import { AcessoDoAtleta } from "@/components/AcessoDoAtleta";
 import { BotaoCobrar } from "@/components/BotaoCobrar";
 import { BotaoRegistrarPagamento } from "@/components/BotaoRegistrarPagamento";
+import { DebitoNaFicha } from "@/components/DebitoNaFicha";
 import { Icone, type NomeIcone } from "@/components/Icone";
 import { MesesDoAtleta, type MesFicha } from "@/components/MesesDoAtleta";
-import { dadosPagador, valorDoAtleta } from "@/lib/cobranca";
+import { dadosPagador, getConfiguracaoMensalidade, valorDoAtleta } from "@/lib/cobranca";
+import { estadoDoDebito } from "@/lib/debitoAutomatico";
 import { formatarCpf, formatarTelefone } from "@/lib/contato";
 import { formatCents, formatDataHora } from "@/lib/format";
 import {
@@ -83,6 +85,8 @@ export default async function FichaAtletaPage({
   const menor = ehMenor(dados, hoje);
   const faltas = pendenciasDoCadastro(dados, hoje);
   const valorCents = valorDoAtleta(atleta);
+  const debito = estadoDoDebito(atleta);
+  const diaVencimento = debito === "desligado" ? 0 : (await getConfiguracaoMensalidade()).diaVencimento;
 
   const mensalidades = atleta.mensalidades.map((m) => {
     const vencimento = paraDia(m.vencimento);
@@ -157,6 +161,7 @@ export default async function FichaAtletaPage({
           {atleta.valorEspecialCents !== null && " (valor especial)"}
         </span>
         {!atleta.ativo && <Selo tom="neutro">Inativo</Selo>}
+        {debito === "ligado" && <Selo tom="info">Débito no cartão</Selo>}
         {atleta.ativo && mensalidades.length > 0 && atrasadas.length === 0 && <Selo tom="sucesso">Em dia</Selo>}
       </CabecalhoPagina>
 
@@ -219,6 +224,10 @@ export default async function FichaAtletaPage({
         </div>
         <MesesDoAtleta atletaId={id} meses={meses} valorAtualCents={valorCents} hoje={hoje} />
       </section>
+
+      {debito !== "desligado" && (
+        <DebitoNaFicha atletaId={id} estado={debito} cartaoDebito={atleta.cartaoDebito} dia={diaVencimento} />
+      )}
 
       <AcordosDoAtleta
         key={abertas.map((m) => m.id).join()}

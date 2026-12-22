@@ -93,6 +93,11 @@ export type CobrancaAsaas = {
   clientPaymentDate?: string | null;
   confirmedDate?: string | null;
   deleted?: boolean;
+  dueDate?: string;
+  customer?: string;
+  /** Preenchido quando a cobrança foi gerada por uma assinatura (débito automático). */
+  subscription?: string | null;
+  creditCard?: { creditCardNumber?: string | null; creditCardBrand?: string | null } | null;
 };
 
 type Cliente = { nome: string; cpf: string; email: string | null; telefone: string | null; referencia: string };
@@ -156,6 +161,9 @@ export async function criarCobranca(c: {
 
 export const buscarCobranca = (id: string) => chamar<CobrancaAsaas>("GET", `/payments/${id}`);
 
+export const mudarValorDaCobranca = (id: string, valorCents: number) =>
+  chamar<CobrancaAsaas>("PUT", `/payments/${id}`, { value: valorCents / 100 });
+
 export const receberPorFora = (id: string, dia: string, valorCents: number) =>
   chamar("POST", `/payments/${id}/receiveInCash`, {
     paymentDate: dia,
@@ -172,4 +180,91 @@ export function formaDoAsaas(billingType: string) {
   if (billingType === "BOLETO") return "boleto";
   if (billingType === "CREDIT_CARD" || billingType === "DEBIT_CARD") return "cartao";
   return "outro";
+}
+
+// --- Débito automático no cartão ------------------------------------------
+// O atleta digita o cartão no Checkout do Asaas, que cria uma assinatura
+// mensal. Cada mês a assinatura gera uma cobrança e tenta o cartão no vencimento.
+
+export type AssinaturaAsaas = {
+  id: string;
+  customer: string;
+  status: string;
+  value: number;
+  nextDueDate: string;
+  billingType: string;
+  /** Código do Checkout que criou a assinatura. */
+  checkoutSession?: string | null;
+  deleted?: boolean;
+};
+
+export async function criarCheckoutRecorrente(c: {
+  clienteId: string;
+  valorCents: number;
+  primeiroVencimento: string;
+  descricao: string;
+  referencia: string;
+  voltaOk: string;
+  voltaCancelada: string;
+  imagemBase64: string;
+}): Promise<{ id: string; link: string }> {
+  return chamar("POST", "/checkouts", {
+    billingTypes: ["CREDIT_CARD"],
+    chargeTypes: ["RECURRENT"],
+    minutesToExpire: 60,
+    customer: c.clienteId,
+    externalReference: c.referencia,
+    callback: { successUrl: c.voltaOk, cancelUrl: c.voltaCancelada, expiredUrl: c.voltaCancelada },
+    items: [
+      {
+        name: "Mensalidade Goiás F.A.",
+        description: c.descricao.slice(0, 150),
+        quantity: 1,
+        value: c.valorCents / 100,
+        imageBase64: c.imagemBase64,
+      },
+    ],
+    subscription: { cycle: "MONTHLY", nextDueDate: c.primeiroVencimento },
+  });
+}
+
+export const cancelarCheckout = (id: string) => chamar("POST", `/checkouts/${id}/cancel`);
+
+export async function assinaturasDoCliente(clienteId: string): Promise<AssinaturaAsaas[]> {
+  const r = await chamar<{ data: AssinaturaAsaas[] }>(
+    "GET",
+    `/subscriptions?customer=${encodeURIComponent(clienteId)}&limit=100`
+  );
+  return r.data;
+}
+
+/** Clientes com este CPF: o Checkout pode ter criado um novo em vez de usar o nosso. */
+export async function clientesComCpf(cpf: string): Promise<string[]> {
+  const r = await chamar<{ data: { id: string; deleted?: boolean }[] }>(
+    "GET",
+    `/customers?cpfCnpj=${encodeURIComponent(cpf.replace(/\D/g, ""))}&limit=100`
+  );
+  return r.data.filter((c) => !c.deleted).map((c) => c.id);
+}
+
+export async function cobrancasDaAssinatura(id: string): Promise<CobrancaAsaas[]> {
+  const r = await chamar<{ data: CobrancaAsaas[] }>("GET", `/subscriptions/${id}/payments?limit=100`);
+  return r.data;
+}
+
+/** Encerra a assinatura. O Asaas apaga junto as cobranças dela que não foram pagas. */
+export const removerAssinatura = (id: string) => chamar("DELETE", `/subscriptions/${id}`);
+
+export const mudarValorDaAssinatura = (id: string, valorCents: number) =>
+  chamar("PUT", `/subscriptions/${id}`, { value: valorCents / 100, updatePendingPayments: true });
+
+export const PODE_SER_COBRADA = PODE_SER_PAGA;
+
+/** "Mastercard final 8829", ou null quando o Asaas não mandou o cartão. */
+export function descricaoDoCartao(c: CobrancaAsaas): string | null {
+  const final = c.creditCard?.creditCardNumber?.replace(/\D/g, "").slice(-4);
+  if (!final) return null;
+  const bandeira = c.creditCard?.creditCardBrand;
+  const nome = bandeira ? bandeira.charAt(0) + bandeira.slice(1).toLowerCase() : "Cartão";
+  return `${nome} final ${final}`;
 }

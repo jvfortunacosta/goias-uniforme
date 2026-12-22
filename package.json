@@ -10,7 +10,7 @@
     "postinstall": "prisma generate",
     "db:seed": "prisma db seed",
     "test:seguranca": "node --env-file-if-exists=.env --import tsx --test tests/seguranca/*.test.ts",
-    "test:mensalidades": "node --import tsx --test tests/mensalidades/*.test.ts",
+    "test:mensalidades": "node --import tsx --test --test-concurrency=1 tests/mensalidades/*.test.ts",
     "test:atleta": "node --import tsx --test tests/atleta/*.test.ts",
     "test:playbook": "node --import tsx --test tests/playbook/*.test.ts"
   },

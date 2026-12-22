@@ -4,6 +4,7 @@ import { atletaSchema, errosPorCampo } from "@/lib/atletaSchema";
 import { registrarAcao } from "@/lib/adminLog";
 import { ehIdDeTeste, ErroAsaas, excluirCobranca, idAtual } from "@/lib/asaas";
 import { anotar, sincronizarCliente } from "@/lib/cobranca";
+import { atualizarValorDoDebito, desligarDebito } from "@/lib/debitoAutomatico";
 import { paraData } from "@/lib/mensalidades";
 import { prisma } from "@/lib/prisma";
 import { comErrosTratados, erro, nomeDeQuemFez } from "@/lib/respostaCobranca";
@@ -45,6 +46,14 @@ export async function PUT(req: NextRequest, { params }: Contexto) {
     } catch (e) {
       aviso = e instanceof ErroAsaas ? e.message : "Os dados não chegaram ao Asaas. Salve de novo mais tarde.";
     }
+    const valorMudou = atual.planoId !== atleta.planoId || atual.valorEspecialCents !== atleta.valorEspecialCents;
+    if (valorMudou && idAtual(atleta.asaasAssinaturaId)) {
+      try {
+        await atualizarValorDoDebito(id);
+      } catch {
+        aviso = "O valor novo não chegou ao débito automático no Asaas. Salve de novo mais tarde.";
+      }
+    }
     return NextResponse.json({ id, aviso });
   });
 }
@@ -60,6 +69,8 @@ export async function PATCH(req: NextRequest, { params }: Contexto) {
   return comErrosTratados(async () => {
     const atual = await prisma.atleta.findUnique({ where: { id } });
     if (!atual) return erro("Atleta não encontrado.", 404);
+    // Quem sai do time para de ser cobrado no cartão.
+    if (!dados.data.ativo) await desligarDebito(id, await nomeDeQuemFez(), " porque o atleta foi desativado");
     await prisma.atleta.update({ where: { id }, data: dados.data });
     const acao = dados.data.ativo ? "Reativado" : "Desativado";
     await anotar({ atletaId: id, tipo: "cadastro", descricao: acao, autor: await nomeDeQuemFez() });
@@ -86,6 +97,7 @@ export async function DELETE(_req: NextRequest, { params }: Contexto) {
       return erro("Este atleta já tem pagamento registrado, então o cadastro não pode ser apagado. Use Desativar.", 409);
     }
     // Os links de pagamento param de valer antes de o cadastro sumir.
+    if (idAtual(atleta.asaasAssinaturaId) || idAtual(atleta.asaasCheckoutId)) await desligarDebito(id, null);
     for (const m of [...atleta.mensalidades, ...parcelas]) {
       const cobranca = idAtual(m.asaasCobrancaId);
       if (cobranca && m.status === "aberta") await excluirCobranca(cobranca);

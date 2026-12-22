@@ -15,6 +15,7 @@ Site e sistema de gestão da equipe de futebol americano **Goiás F.A.**: págin
 - Entrada com e-mail e senha. A senha é criada no cadastro pelo convite ou num link que a equipe manda pela ficha.
 - Quem esquece a senha troca com um código por e-mail. A equipe também pode mandar o link ou trocar a senha na ficha.
 - Mensalidades, acordos e histórico de pagamento, só de quem paga. Se o atleta é menor, quem vê é o responsável.
+- Débito automático no cartão, opcional: quem paga cadastra o cartão na página do Asaas e a mensalidade cai sozinha todo mês.
 - Cadastro por link de convite: o atleta preenche e a equipe aprova em `/admin/atletas/convite`.
 - Jogadas prontas e vídeos da modalidade e da unidade do atleta, com a marcação "estudei".
 
@@ -75,6 +76,19 @@ Sem as chaves, cada recurso fica desligado e o resto do site funciona normalment
 
 ### Mensalidades pelo Asaas
 Preencha `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN` e `CRON_SECRET`. No Asaas, cadastre o webhook em `/api/webhooks/asaas` com o mesmo token. Com a chave de teste, os e-mails vão só para `MENSALIDADES_EMAIL_TESTE`.
+
+**Débito automático no cartão.** Começa desligado: liga em Mensalidades → Configurações. Antes de ligar:
+- No webhook do Asaas, marque também os eventos de **assinatura**, além dos de cobrança.
+- Em Minha Conta → Informações do Asaas, o site da empresa precisa ser o mesmo domínio do site, porque o Asaas só devolve o atleta para o domínio cadastrado.
+
+Como funciona:
+- O atleta abre o Checkout do Asaas pela área dele e digita o cartão lá. O número nunca passa pelo site.
+- O Asaas cria uma assinatura mensal no dia de vencimento. Cada cobrança dela fica ligada à mensalidade do mês, e a baixa segue igual às outras formas de pagamento.
+- O primeiro mês cobrado é o primeiro que ainda não venceu. Os atrasados continuam no botão Pagar.
+- Quem está no débito não recebe aviso antes do vencimento. Se o cartão recusar, o mês fica em aberto e os avisos de atraso saem com o link.
+- Mês isento, pago na mão ou em acordo não é cobrado: a cobrança do cartão daquele mês é apagada.
+- Desativar o atleta encerra a assinatura. A equipe também pode desligar pela ficha, e o atleta pela área dele.
+- Mudar o dia de vencimento não muda as assinaturas que já existem.
 
 ### Vídeos de jogada
 Os vídeos podem mostrar menores, então o bucket **não pode ter acesso público**.
