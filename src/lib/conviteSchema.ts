@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { atletaSchema } from "./atletaSchema";
 import { ehMenor, hojeEmBrasilia } from "./mensalidades";
+import { SENHA_ATLETA_MINIMA } from "./senha";
 
 // O que o atleta preenche pelo convite. Aqui tudo que a cobrança e o acesso
 // precisam é obrigatório, ao contrário do cadastro feito pela equipe.
@@ -40,6 +41,13 @@ export const cadastroSchema = atletaSchema
       ctx.addIssue({ code: "custom", path: ["email"], message: "Use um e-mail diferente do e-mail do responsável, ou deixe vazio." });
     }
   });
+
+// Curta o bastante pra decorar; as tentativas erradas são limitadas. O bcrypt
+// só lê os primeiros 72 bytes.
+export const senhaAtletaSchema = z
+  .string({ error: "Crie uma senha." })
+  .min(SENHA_ATLETA_MINIMA, `A senha precisa ter pelo menos ${SENHA_ATLETA_MINIMA} caracteres.`)
+  .refine((s) => new TextEncoder().encode(s).length <= 72, "Use uma senha mais curta.");
 
 export type DadosCadastro = z.infer<typeof cadastroSchema>;
 

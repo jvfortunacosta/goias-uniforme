@@ -4,9 +4,10 @@ import { permissaoDoEmail } from "./acessoAtletaRegras";
 import { anotar, dadosPagador, ErroCobranca } from "./cobranca";
 import { cadastroSchema, modalidadesDoPlano, type DadosCadastro } from "./conviteSchema";
 import { formatarCpf, formatarTelefone } from "./contato";
-import { diaCompleto, hojeEmBrasilia, paraData, paraDia } from "./mensalidades";
+import { diaCompleto, ehMenor, hojeEmBrasilia, paraData, paraDia } from "./mensalidades";
 import { rotuloUnidade } from "./playbook";
 import { prisma } from "./prisma";
+import { acessosDoEmail, definirSenha, limparEmail } from "./sessaoAtleta";
 
 const VALIDADE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Freio pra um link que vazou não encher o banco. */
@@ -30,11 +31,11 @@ export async function gerarConvite(criadoPor: string) {
 export const conviteDoToken = (token: string) =>
   prisma.conviteAtleta.findFirst({ where: { token, expiraEm: { gt: new Date() } } });
 
-export async function receberCadastro(conviteId: string, dados: DadosCadastro) {
+export async function receberCadastro(conviteId: string, dados: DadosCadastro, senhaHash: string | null = null) {
   if ((await prisma.cadastroPendente.count()) >= MAXIMO_ESPERANDO) {
     throw new ErroCobranca("Há muitos cadastros esperando a equipe. Tente de novo mais tarde.");
   }
-  await prisma.cadastroPendente.create({ data: { conviteId, dados } });
+  await prisma.cadastroPendente.create({ data: { conviteId, dados, senhaHash } });
 }
 
 /** O atleta que já tem este CPF ou, sem CPF igual, este e-mail. */
@@ -92,12 +93,14 @@ export type CadastroParaAprovar = {
   /** Preenchido quando a pessoa já está no time: aprovar só atualiza a ficha. */
   existente: { id: string; nome: string; planoId: string } | null;
   linhas: { rotulo: string; antes: string | null; depois: string }[];
+  /** Aprovar também libera a senha que a pessoa criou neste envio. */
+  ativaSenha: boolean;
 };
 
 export async function cadastrosParaAprovar(): Promise<CadastroParaAprovar[]> {
   const pendentes = await prisma.cadastroPendente.findMany({ orderBy: { criadoEm: "asc" } });
   return Promise.all(
-    pendentes.map(async ({ id, criadoEm, dados }) => {
+    pendentes.map(async ({ id, criadoEm, dados, senhaHash }) => {
       const d = dados as DadosCadastro;
       const a = await atletaExistente(d);
       const base: Record<string, unknown> = a ? mudancas(d, a) : d;
@@ -116,9 +119,30 @@ export async function cadastrosParaAprovar(): Promise<CadastroParaAprovar[]> {
         planoId: d.planoId,
         existente: a && { id: a.id, nome: a.nome, planoId: a.planoId },
         linhas,
+        ativaSenha: Boolean(senhaHash) && !(await temSenha(emailDeLogin(d))),
       };
     })
   );
+}
+
+/** Quem usa a senha do formulário: o atleta adulto ou o responsável do menor. */
+const emailDeLogin = (d: DadosCadastro) =>
+  limparEmail((ehMenor({ dataNascimento: d.dataNascimento }, hojeEmBrasilia()) ? d.responsavelEmail : d.email) ?? "");
+
+const temSenha = async (email: string) =>
+  Boolean((await prisma.senhaAtleta.findUnique({ where: { email } }))?.senhaHash);
+
+/**
+ * Libera a senha criada no formulário. Nunca troca uma que já existe, nem abre
+ * outro atleta ligado ao mesmo e-mail: nesses casos a equipe manda o link.
+ */
+async function ativarSenha(atletaId: string, email: string, senhaHash: string | null): Promise<boolean> {
+  if (await temSenha(email)) return true;
+  if (!senhaHash) return false;
+  const acessos = await acessosDoEmail(email);
+  if (acessos.length !== 1 || acessos[0].atleta.id !== atletaId) return false;
+  await definirSenha(email, senhaHash);
+  return true;
 }
 
 /**
@@ -129,7 +153,7 @@ export async function aprovarCadastro(
   id: string,
   escolha: { atletaId: string | null; planoId: string; cobrarDesde: string },
   autor: string
-): Promise<{ atleta: Atleta; novo: boolean }> {
+): Promise<{ atleta: Atleta; novo: boolean; temSenha: boolean }> {
   const pendente = await prisma.cadastroPendente.findUnique({ where: { id } });
   if (!pendente) throw new ErroCobranca("Este cadastro já foi resolvido.");
   const lido = cadastroSchema.safeParse(pendente.dados);
@@ -164,7 +188,7 @@ export async function aprovarCadastro(
     descricao: existente ? "Cadastro atualizado pelo link de convite" : "Cadastro feito pelo link de convite",
     autor,
   });
-  return { atleta, novo: !existente };
+  return { atleta, novo: !existente, temSenha: await ativarSenha(atleta.id, emailDeLogin(d), pendente.senhaHash) };
 }
 
 /** E-mails da ficha que entram na área do atleta, e o WhatsApp de cada um. */
@@ -178,4 +202,14 @@ export function contatosDeAcesso(a: Atleta, hoje = hojeEmBrasilia()) {
     const p = email ? permissaoDoEmail(email, dados, hoje) : null;
     return email && p && (p.financeiro || p.esportivo) ? [{ ...c, email, veMensalidades: p.financeiro }] : [];
   });
+}
+
+/** O mesmo, dizendo quem já criou a senha. */
+export async function acessosDaFicha(a: Atleta, hoje = hojeEmBrasilia()) {
+  const contatos = contatosDeAcesso(a, hoje);
+  const senhas = await prisma.senhaAtleta.findMany({
+    where: { email: { in: contatos.map((c) => c.email) }, senhaHash: { not: null } },
+    select: { email: true },
+  });
+  return contatos.map((c) => ({ ...c, temSenha: senhas.some((s) => s.email === c.email) }));
 }

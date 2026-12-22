@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: Contexto) {
   const dados = schema.safeParse(await req.json().catch(() => null));
   if (!dados.success) return erro("Escolha a categoria e o primeiro mês cobrado.");
   return comErrosTratados(async () => {
-    const { atleta, novo } = await aprovarCadastro(id, dados.data, await nomeDeQuemFez());
+    const { atleta, novo, temSenha } = await aprovarCadastro(id, dados.data, await nomeDeQuemFez());
     await registrarAcao("atleta.aprovar", `${novo ? "Aprovou o cadastro do" : "Atualizou pelo convite o"} atleta ${atleta.nome}`);
     // A ficha já está salva: se o Asaas falhar, só avisa.
     let aviso: string | undefined;
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: Contexto) {
         aviso = "Salvo no site, mas o Asaas não recebeu a mudança. Abra a ficha e salve de novo mais tarde.";
       }
     }
-    return NextResponse.json({ id: atleta.id, aviso });
+    return NextResponse.json({ id: atleta.id, aviso, temSenha });
   });
 }
 

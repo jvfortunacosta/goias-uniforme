@@ -25,7 +25,7 @@ import {
   somarMeses,
 } from "@/lib/mensalidades";
 import { rotuloModalidade, rotuloUnidade } from "@/lib/playbook";
-import { contatosDeAcesso } from "@/lib/convite";
+import { acessosDaFicha } from "@/lib/convite";
 import { prisma } from "@/lib/prisma";
 import { exigirPagina } from "@/lib/sessao";
 
@@ -241,7 +241,7 @@ export default async function FichaAtletaPage({
         }))}
       />
 
-      <AcessoDoAtleta atletaId={id} nome={atleta.nome} contatos={contatosDeAcesso(atleta, hoje)} />
+      <AcessoDoAtleta atletaId={id} contatos={await acessosDaFicha(atleta, hoje)} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
         <section aria-labelledby="ficha-dados" className={`p-5 ${cartao}`}>

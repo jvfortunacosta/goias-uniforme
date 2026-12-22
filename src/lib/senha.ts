@@ -2,6 +2,9 @@
 export const SENHA_MINIMA = 12;
 export const MENSAGEM_SENHA_CURTA = `A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`;
 
+// Atleta e responsável: a conta mostra bem menos que o painel.
+export const SENHA_ATLETA_MINIMA = 8;
+
 // Sem caracteres parecidos (0/O, 1/l/I) pra facilitar quem digita a senha.
 const ALFABETO = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
