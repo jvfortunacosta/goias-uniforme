@@ -194,6 +194,7 @@ export function CampoJogada({
   desenho,
   selecao = null,
   rascunho = null,
+  atenuarTracos = false,
   titulo,
   className,
   ref,
@@ -204,6 +205,8 @@ export function CampoJogada({
   selecao?: Selecao;
   /** Traço sendo desenhado agora, ainda sem soltar o dedo. */
   rascunho?: Traco | null;
+  /** Traços mais claros, para os jogadores andando por cima aparecerem. */
+  atenuarTracos?: boolean;
   /** Texto para leitor de tela. */
   titulo: string;
   className?: string;
@@ -240,7 +243,7 @@ export function CampoJogada({
         />
       )}
       {desenho.tracos.map((t) => (
-        <TracoSvg key={t.id} traco={t} frente={campo.frente} />
+        <TracoSvg key={t.id} traco={t} frente={campo.frente} fantasma={atenuarTracos} />
       ))}
       {rascunho && <TracoSvg traco={rascunho} frente={campo.frente} fantasma />}
       {desenho.jogadores.map((j) => (
