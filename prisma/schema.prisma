@@ -488,6 +488,18 @@ model CodigoAtleta {
   expiraEm   DateTime
 }
 
+// Senha do atleta ou do responsável, por e-mail: quem acompanha dois atletas
+// tem uma senha só. O link serve pra criar ou trocar a senha, uma vez.
+model SenhaAtleta {
+  email        String    @id
+  senhaHash    String?
+  tentativas   Int       @default(0)
+  bloqueadoAte DateTime?
+  linkHash     String?   @unique
+  linkExpiraEm DateTime?
+  atualizadaEm DateTime  @updatedAt
+}
+
 // Login do atleta ou do responsável. Guarda o e-mail, e não o atleta: o que a
 // pessoa vê sai do cadastro na hora, então trocar o e-mail corta o acesso.
 model SessaoAtleta {
@@ -517,6 +529,8 @@ model CadastroPendente {
   conviteId String
   convite   ConviteAtleta @relation(fields: [conviteId], references: [id], onDelete: Cascade)
   dados     Json
+  // Senha que a pessoa criou no formulário. Só vale depois da aprovação.
+  senhaHash String?
   criadoEm  DateTime      @default(now())
 
   @@index([conviteId])

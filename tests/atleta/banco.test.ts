@@ -59,6 +59,7 @@ after(async () => {
 beforeEach(async () => {
   if (skip) return;
   await prisma.conviteAtleta.deleteMany();
+  await prisma.senhaAtleta.deleteMany();
   await prisma.historicoAtleta.deleteMany();
   await prisma.mensalidade.deleteMany();
   await prisma.acordo.deleteMany();
@@ -103,12 +104,12 @@ test("código: serve uma vez, só pro e-mail certo, e só de quem é do time", {
   assert.equal(await sessao.criarCodigo("estranho@example.com"), null);
   const codigo = (await sessao.criarCodigo("atleta@example.com"))!;
   assert.match(codigo, /^\d{6}$/);
-  assert.equal(await sessao.entrarComCodigo("estranho@example.com", codigo), null);
-  const token = await sessao.entrarComCodigo("atleta@example.com", codigo);
+  assert.equal(await sessao.trocarSenhaComCodigo("estranho@example.com", codigo, "senha-nova-1"), null);
+  const token = await sessao.trocarSenhaComCodigo("atleta@example.com", codigo, "senha-nova-1");
   assert.ok(token);
   assert.equal(await sessao.emailDoToken(token), "atleta@example.com");
   assert.equal(await sessao.emailDoToken("outro"), null);
-  assert.equal(await sessao.entrarComCodigo("atleta@example.com", codigo), null);
+  assert.equal(await sessao.trocarSenhaComCodigo("atleta@example.com", codigo, "senha-nova-1"), null);
   // O banco guarda só o resumo, nunca o token.
   assert.equal(await prisma.sessaoAtleta.count({ where: { id: token } }), 0);
 });
@@ -117,17 +118,17 @@ test("código: cinco erros bloqueiam até o certo, e vencido não entra", { skip
   await criar();
   let codigo = (await sessao.criarCodigo("atleta@example.com"))!;
   const errado = codigo === "000000" ? "000001" : "000000";
-  await Promise.all(Array.from({ length: 5 }, () => sessao.entrarComCodigo("atleta@example.com", errado)));
-  assert.equal(await sessao.entrarComCodigo("atleta@example.com", codigo), null);
+  await Promise.all(Array.from({ length: 5 }, () => sessao.trocarSenhaComCodigo("atleta@example.com", errado, "senha-nova-1")));
+  assert.equal(await sessao.trocarSenhaComCodigo("atleta@example.com", codigo, "senha-nova-1"), null);
   codigo = (await sessao.criarCodigo("atleta@example.com"))!;
   await prisma.codigoAtleta.updateMany({ data: { expiraEm: new Date(0) } });
-  assert.equal(await sessao.entrarComCodigo("atleta@example.com", codigo), null);
+  assert.equal(await sessao.trocarSenhaComCodigo("atleta@example.com", codigo, "senha-nova-1"), null);
 });
 
 test("código usado por dois ao mesmo tempo abre uma sessão só", { skip }, async () => {
   await criar();
   const codigo = (await sessao.criarCodigo("atleta@example.com"))!;
-  const r = await Promise.all([1, 2, 3].map(() => sessao.entrarComCodigo("atleta@example.com", codigo)));
+  const r = await Promise.all([1, 2, 3].map(() => sessao.trocarSenhaComCodigo("atleta@example.com", codigo, "senha-nova-1")));
   assert.equal(r.filter(Boolean).length, 1);
 });
 
@@ -312,10 +313,71 @@ test("convite: quem já está no time só tem a ficha completada", { skip }, asy
   assert.equal(await prisma.cadastroPendente.count(), 0);
 });
 
-test("código da equipe: só para quem tem acesso, e entra uma vez", { skip }, async () => {
-  const menor = await criar({ dataNascimento: new Date("2015-01-01"), responsavelNome: "Pessoa Responsável", responsavelEmail: "resp@example.com" });
-  assert.deepEqual(convite.contatosDeAcesso(menor).map((x) => [x.quem, x.veMensalidades]), [["atleta", false], ["responsavel", true]]);
-  const codigo = await sessao.criarCodigo("resp@example.com", sessao.VALIDADE_CODIGO_EQUIPE_MS);
-  assert.ok(await sessao.entrarComCodigo("resp@example.com", codigo!));
-  assert.equal(await sessao.entrarComCodigo("resp@example.com", codigo!), null);
+const EMAIL = "atleta@example.com";
+
+test("senha: entra com a certa, bloqueia depois de oito erros, e trocar derruba os aparelhos", { skip }, async () => {
+  const atleta = await criar();
+  assert.equal(await sessao.entrarComSenha(EMAIL, "senha-boa-1"), null);
+  await sessao.definirSenha(EMAIL, await sessao.embaralharSenha("senha-boa-1"));
+  assert.equal(await sessao.entrarComSenha(EMAIL, "senha-ruim-1"), null);
+  const token = (await sessao.entrarComSenha(EMAIL, "senha-boa-1"))!;
+  assert.equal(await sessao.emailDoToken(token), EMAIL);
+
+  await sessao.definirSenha(EMAIL, await sessao.embaralharSenha("senha-boa-2"));
+  assert.equal(await sessao.emailDoToken(token), null);
+  assert.equal(await sessao.entrarComSenha(EMAIL, "senha-boa-1"), null);
+  assert.ok(await sessao.entrarComSenha(EMAIL, "senha-boa-2"));
+
+  await Promise.all(Array.from({ length: 8 }, () => sessao.entrarComSenha(EMAIL, "senha-ruim-1")));
+  assert.equal(await sessao.entrarComSenha(EMAIL, "senha-boa-2"), null);
+  await prisma.senhaAtleta.updateMany({ data: { bloqueadoAte: new Date(0) } });
+  assert.ok(await sessao.entrarComSenha(EMAIL, "senha-boa-2"));
+
+  // Saiu do cadastro: a senha não abre mais nada.
+  await prisma.atleta.update({ where: { id: atleta.id }, data: { email: "outro@example.com" } });
+  assert.equal(await sessao.entrarComSenha(EMAIL, "senha-boa-2"), null);
+});
+
+test("link de senha: só para quem é do time, serve uma vez, e o novo cancela o anterior", { skip }, async () => {
+  await criar();
+  assert.equal(await sessao.criarLinkSenha("estranho@example.com"), null);
+  const velho = (await sessao.criarLinkSenha(EMAIL))!;
+  const link = (await sessao.criarLinkSenha(EMAIL))!;
+  assert.equal(await sessao.trocarSenhaComLink(velho, "senha-boa-1"), null);
+  assert.equal(await prisma.senhaAtleta.count({ where: { linkHash: link } }), 0);
+  const r = await Promise.all([1, 2, 3].map(() => sessao.trocarSenhaComLink(link, "senha-boa-1")));
+  assert.equal(r.filter(Boolean).length, 1);
+  assert.ok(await sessao.entrarComSenha(EMAIL, "senha-boa-1"));
+  const vencido = (await sessao.criarLinkSenha(EMAIL))!;
+  await prisma.senhaAtleta.updateMany({ data: { linkExpiraEm: new Date(0) } });
+  assert.equal(await sessao.trocarSenhaComLink(vencido, "senha-boa-2"), null);
+  // Pedir o link não derruba a senha que já existe.
+  assert.ok(await sessao.entrarComSenha(EMAIL, "senha-boa-1"));
+});
+
+test("convite: a senha só vale depois de aprovar, não troca a que existe nem abre outro atleta", { skip }, async () => {
+  const c = await convite.gerarConvite("Equipe");
+  const enviar = async (dados: ReturnType<typeof cadastro>, senha: string) => {
+    await convite.receberCadastro(c.id, dados, await sessao.embaralharSenha(senha));
+    const [p] = await convite.cadastrosParaAprovar();
+    const antes = await sessao.entrarComSenha(dados.responsavelEmail ?? dados.email!, senha);
+    const r = await convite.aprovarCadastro(p.id, { atletaId: p.existente?.id ?? null, planoId: "flag", cobrarDesde: "2027-01" }, "Equipe");
+    return { p, antes, r };
+  };
+  const novo = await enviar(cadastro(), "senha-boa-1");
+  assert.equal(novo.antes, null);
+  assert.equal(novo.r.temSenha, true);
+  assert.ok(await sessao.entrarComSenha("nova@example.com", "senha-boa-1"));
+
+  const repetido = await enviar(cadastro(), "senha-intrusa");
+  assert.equal(repetido.p.ativaSenha, false);
+  assert.equal(await sessao.entrarComSenha("nova@example.com", "senha-intrusa"), null);
+  assert.ok(await sessao.entrarComSenha("nova@example.com", "senha-boa-1"));
+
+  // Um "filho" inventado com o e-mail de um responsável de verdade.
+  const resp = { responsavelNome: "Pessoa Responsável", responsavelCpf: "52998224725", responsavelTelefone: "62900000001", responsavelEmail: "resp@example.com" };
+  await criar({ cpf: null, email: null, nome: "Filho Real", dataNascimento: new Date("2015-01-01"), ...resp });
+  const falso = await enviar(cadastro({ nome: "Filho Falso", cpf: "", email: "", dataNascimento: "2014-02-02", ...resp }), "senha-intrusa");
+  assert.equal(falso.r.temSenha, false);
+  assert.equal(await sessao.entrarComSenha("resp@example.com", "senha-intrusa"), null);
 });

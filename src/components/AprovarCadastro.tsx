@@ -14,6 +14,7 @@ type Cadastro = {
   planoId: string;
   existente: { id: string; nome: string; planoId: string } | null;
   linhas: { rotulo: string; antes: string | null; depois: string }[];
+  ativaSenha: boolean;
 };
 
 export function AprovarCadastro({
@@ -40,7 +41,7 @@ export function AprovarCadastro({
   async function fazer(metodo: "POST" | "DELETE") {
     setOcupado(true);
     setErro(null);
-    const r = await enviarJson<{ aviso?: string }>(
+    const r = await enviarJson<{ id: string; aviso?: string; temSenha?: boolean }>(
       metodo,
       `/api/admin/atletas/cadastros/${c.id}`,
       metodo === "POST" ? { atletaId: c.existente?.id ?? null, planoId, cobrarDesde } : undefined
@@ -49,6 +50,11 @@ export function AprovarCadastro({
       setOcupado(false);
       setErro(r.ok ? r.dados.aviso! : r.erro);
       if (!r.ok) return;
+    }
+    // Sem senha liberada, a ficha é onde a equipe manda o link.
+    if (metodo === "POST" && r.ok && r.dados.temSenha === false) {
+      router.push(`/admin/atletas/${r.dados.id}`);
+      return;
     }
     router.refresh();
   }
@@ -69,6 +75,12 @@ export function AprovarCadastro({
         <p className="mt-3 rounded-xl bg-[#fff0d2] px-4 py-2.5 text-[15px] text-[#7a4300]">
           Este envio troca o contato ou o CPF da ficha. Confirme com a pessoa antes: quem tiver o e-mail novo passa a entrar no
           lugar dela.
+        </p>
+      )}
+      {c.existente && c.ativaSenha && (
+        <p className="mt-3 rounded-xl bg-[#fff0d2] px-4 py-2.5 text-[15px] text-[#7a4300]">
+          Aprovar também libera a senha criada neste envio. Confirme com {c.existente.nome.split(" ")[0]} que o envio é da
+          própria pessoa.
         </p>
       )}
       {c.linhas.length === 0 ? (

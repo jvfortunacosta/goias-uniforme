@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { botaoPrimario, campoTexto, cartao, tituloSecao } from "@/components/AdminUi";
+import { CampoSenha } from "@/components/atleta/CampoSenha";
 import { formatarCpf, formatarTelefone } from "@/lib/contato";
 import { enviarJson } from "@/lib/enviarJson";
 import { formatCents } from "@/lib/format";
@@ -35,6 +36,7 @@ export function CadastroForm({
   const formulario = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState(() => Object.fromEntries(CAMPOS.map((c) => [c, ""])) as Record<Campo, string>);
   const [unidades, setUnidades] = useState<string[]>([]);
+  const [senha, setSenha] = useState("");
   const [aceitaWhatsapp, setAceita] = useState(false);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -43,10 +45,13 @@ export function CadastroForm({
 
   const menor = ehMenor({ dataNascimento: form.dataNascimento || null }, hoje);
 
+  // Corrigiu o campo: o erro antigo sai.
+  const tirarErro = (nome: string) =>
+    setErros((e) => Object.fromEntries(Object.entries(e).filter(([campo]) => campo !== nome)));
+
   function mudar(nome: Campo, valor: string) {
     setForm((f) => ({ ...f, [nome]: valor }));
-    // Corrigiu o campo: o erro antigo sai.
-    setErros(({ [nome]: _, ...resto }) => resto);
+    tirarErro(nome);
   }
 
   async function enviar(e: React.FormEvent) {
@@ -60,6 +65,7 @@ export function CadastroForm({
       ...(menor ? {} : semResponsavel),
       unidades,
       aceitaWhatsapp,
+      senha,
       token,
     });
     setOcupado(false);
@@ -70,7 +76,7 @@ export function CadastroForm({
     }
     setErroGeral(r.erro);
     setErros(r.campos ?? {});
-    const primeiro = CAMPOS.find((c) => r.campos?.[c]);
+    const primeiro = [...CAMPOS, "senha"].find((c) => r.campos?.[c]);
     if (primeiro) formulario.current?.querySelector<HTMLElement>(`[name="${primeiro}"]`)?.focus();
   }
 
@@ -80,7 +86,7 @@ export function CadastroForm({
         <h2 className={tituloSecao}>Cadastro enviado</h2>
         <p className="mt-2 text-[15px]">
           A equipe vai conferir os dados. Depois disso, {menor ? "o responsável entra" : "você entra"} na área do atleta com o
-          e-mail informado, sem senha.
+          e-mail e a senha que acabou de criar.
         </p>
       </div>
     );
@@ -211,6 +217,22 @@ export function CadastroForm({
           </div>
         </fieldset>
         {campo("posicao", "Posição (se já souber)", { maxLength: 40, placeholder: "WR", autoComplete: "off" })}
+      </section>
+
+      <section aria-labelledby="cad-senha" className={secao}>
+        <h2 id="cad-senha" className={tituloSecao}>
+          {menor ? "Senha do responsável" : "Sua senha"}
+        </h2>
+        <CampoSenha
+          rotulo="Crie uma senha"
+          valor={senha}
+          aoMudar={(v) => {
+            setSenha(v);
+            tirarErro("senha");
+          }}
+          erro={erros.senha}
+          nova
+        />
       </section>
 
       <section className={secao}>
