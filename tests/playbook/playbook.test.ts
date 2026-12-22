@@ -12,6 +12,7 @@ import {
   type Traco,
 } from "@/lib/playbook";
 import { aplicarFormacao, desenhoInicial, FORMACOES, jogadoresDoModelo } from "@/lib/playbookFormacoes";
+import { caixaDaNota, larguraDoTexto, linhasDaNota, pontaDaNota } from "@/lib/playbookNotas";
 import { comprimento, prenderNaGrade, simplificar, simplificarAte, zigueZague } from "@/lib/playbookGeometria";
 import {
   bolaNoTempo,
@@ -377,4 +378,59 @@ test("passe desenhado ao lado da rota ainda vai para o recebedor", () => {
   assert.equal(r.voos[1].recebedor, "x", "3,5 jardas ao lado da rota do X");
   const fim = bolaNoTempo(d, r, r.total)!;
   assert.ok(Math.abs(fim[0] - 5.75) < 0.01 && Math.abs(fim[1] - 19.45) < 0.01, `a bola termina com o X (${fim})`);
+});
+
+test("balão: entra no desenho, some sem texto e vai junto no flip e na formação", () => {
+  const d: Desenho = {
+    v: 1,
+    jogadores: [{ id: "q", lado: "ataque", rotulo: "QB", x: 20, y: -5, cor: "preto", funcao: "" }],
+    tracos: [],
+    notas: [
+      { id: "n1", texto: "  Ler o safety  ", x: 30, y: 6, ponta: [21, -4] },
+      { id: "n2", texto: "   ", x: 10, y: 6, ponta: null },
+    ],
+  };
+  const salvo = desenhoSchema.parse(JSON.parse(JSON.stringify(d)));
+  assert.deepEqual(salvo.notas, [{ id: "n1", texto: "Ler o safety", x: 30, y: 6, ponta: [21, -4] }], "o vazio fica de fora");
+  assert.ok(valida({ v: 1, jogadores: [], tracos: [] }), "jogada antiga, sem balões, continua valendo");
+  const n1 = d.notas![0];
+  assert.ok(!valida({ ...d, notas: [{ ...n1, texto: "x".repeat(LIMITES.nota + 1) }] }), "texto grande demais");
+  assert.ok(!valida({ ...d, notas: Array.from({ length: LIMITES.notas + 1 }, (_, i) => ({ ...n1, id: `n${i}` })) }));
+  assert.ok(!valida({ ...d, notas: [{ ...n1, id: "q" }] }), "id repetido com o de um jogador");
+
+  const virado = espelharDesenho(salvo, CAMPOS.fullpad.largura);
+  assert.deepEqual(virado.notas, [{ id: "n1", texto: "Ler o safety", x: 23.3, y: 6, ponta: [32.3, -4] }]);
+  const defesa = FORMACOES.fullpad.find((f) => f.lado === "defesa")!;
+  assert.deepEqual(aplicarFormacao(salvo, defesa).notas, salvo.notas, "trocar a formação não apaga os balões");
+  assert.deepEqual(montarRoteiro(salvo).percursos, [], "o balão não anda no Play");
+});
+
+test("balão: quebra as linhas compridas e respeita as quebras escritas", () => {
+  const frase = "Ler o safety. Se ele subir, vai de go no fundo do campo";
+  const linhas = linhasDaNota(frase);
+  assert.ok(linhas.length >= 2);
+  assert.ok(linhas.every((l) => larguraDoTexto(l) <= 9.5 + 1e-9), JSON.stringify(linhas));
+  assert.equal(linhas.join(" "), frase);
+  assert.deepEqual(linhasDaNota("Snap no 2\nLer o MLB"), ["Snap no 2", "Ler o MLB"]);
+  const comprida = linhasDaNota("A".repeat(40));
+  assert.ok(comprida.length > 1 && comprida.join("") === "A".repeat(40), "palavra maior que a linha é cortada");
+  assert.ok(linhasDaNota("a\n".repeat(20)).length <= 7, "o balão não cresce sem fim");
+  // A caixa cabe o texto: cada linha mais a folga dos lados.
+  const c = caixaDaNota({ texto: frase, x: 10, y: 5 });
+  assert.ok(c.largura >= Math.max(...linhas.map(larguraDoTexto)));
+  assert.ok(Math.abs(c.cima - c.baixo - c.altura) < 1e-9 && Math.abs((c.esquerda + c.direita) / 2 - 10) < 1e-9);
+});
+
+test("balão: a ponta sai da borda virada para o alvo", () => {
+  const n = { id: "n", texto: "Ler o safety", x: 10, y: 10, ponta: [10, 2] as [number, number] };
+  const c = caixaDaNota(n);
+  const embaixo = pontaDaNota(n, c)!;
+  assert.ok(embaixo.base.every(([x, y]) => Math.abs(y - c.baixo) < 1e-9 && x > c.esquerda && x < c.direita));
+  assert.ok(embaixo.dentro.every(([, y]) => y > c.baixo), "o preenchimento entra um pouco na caixa");
+  const direita = pontaDaNota({ ...n, ponta: [22, 10.2] }, c)!;
+  assert.ok(direita.base.every(([x, y]) => Math.abs(x - c.direita) < 1e-9 && y > c.baixo && y < c.cima));
+  const quina = pontaDaNota({ ...n, ponta: [30, 30] }, c)!;
+  assert.ok(quina.base.every(([x, y]) => x >= c.esquerda && x <= c.direita && y >= c.baixo && y <= c.cima), "perto da quina a base fica na caixa");
+  assert.equal(pontaDaNota({ ...n, ponta: null }), null);
+  assert.equal(pontaDaNota({ ...n, ponta: [10.5, 10] }), null, "ponta dentro da caixa não desenha triângulo");
 });

@@ -9,9 +9,11 @@ import {
   type Desenho,
   type Jogador,
   type Modalidade,
+  type Nota,
   type Ponto,
   type Traco,
 } from "@/lib/playbook";
+import { caixaDaNota, centroDaLinha, NOTA_FONTE, pontaDaNota } from "@/lib/playbookNotas";
 import {
   barraDeBloqueio,
   caminhoCurvo,
@@ -35,7 +37,7 @@ const SETA = 1.15;
 const COURO = "#8a4b24";
 const COURO_ESCURO = "#4f2812";
 
-export type Selecao = { tipo: "jogador" | "traco"; id: string } | null;
+export type Selecao = { tipo: "jogador" | "traco" | "nota"; id: string } | null;
 
 function paraTela(frente: number, [x, y]: Ponto): Ponto {
   return [x, frente - y];
@@ -193,6 +195,66 @@ function NumeroDaBola({ ponto, frente, numero }: { ponto: Ponto; frente: number;
   );
 }
 
+const PAPEL = "#ffffff";
+const TINTA_NOTA = "#17231b";
+
+/**
+ * Balão de anotação. Sem texto ele só aparece enquanto está selecionado na
+ * prancheta, e fica fora da imagem baixada.
+ */
+function NotaSvg({ nota, frente, selecionada }: { nota: Nota; frente: number; selecionada: boolean }) {
+  const vazia = nota.texto.trim() === "";
+  if (vazia && !selecionada) return null;
+  const c = caixaDaNota(nota);
+  const ponta = pontaDaNota(nota, c);
+  const tela = (p: Ponto) => paraTela(frente, p).join(",");
+  const borda = 0.1;
+  return (
+    <g data-ui={vazia ? "" : undefined}>
+      <rect
+        x={c.esquerda}
+        y={frente - c.cima}
+        width={c.largura}
+        height={c.altura}
+        rx={0.35}
+        fill={PAPEL}
+        stroke={TINTA_NOTA}
+        strokeWidth={borda}
+      />
+      {ponta && (
+        <>
+          <polygon
+            points={[ponta.dentro[0], ponta.base[0], ponta.ponta, ponta.base[1], ponta.dentro[1]].map(tela).join(" ")}
+            fill={PAPEL}
+          />
+          <polyline
+            points={[ponta.base[0], ponta.ponta, ponta.base[1]].map(tela).join(" ")}
+            fill="none"
+            stroke={TINTA_NOTA}
+            strokeWidth={borda}
+            strokeLinejoin="round"
+          />
+        </>
+      )}
+      {c.linhas.map((linha, i) => (
+        <text
+          key={i}
+          x={nota.x}
+          // Linha de base um pouco abaixo do centro: o texto fica no meio da linha.
+          y={frente - centroDaLinha(c, i) + NOTA_FONTE * 0.36}
+          textAnchor="middle"
+          fontFamily={FONTE}
+          fontSize={NOTA_FONTE}
+          fontStyle={vazia ? "italic" : undefined}
+          fill={vazia ? "#7a8a80" : TINTA_NOTA}
+        >
+          {linha}
+        </text>
+      ))}
+    </g>
+  );
+}
+
 function tamanhoDoRotulo(rotulo: string) {
   if (rotulo.length <= 1) return 1.15;
   if (rotulo.length === 2) return 0.92;
@@ -302,6 +364,8 @@ export function CampoJogada({
     selecao?.tipo === "jogador" ? desenho.jogadores.find((j) => j.id === selecao.id) : undefined;
   const tracoSelecionado =
     selecao?.tipo === "traco" ? desenho.tracos.find((t) => t.id === selecao.id) : undefined;
+  const notaSelecionada = selecao?.tipo === "nota" ? desenho.notas?.find((n) => n.id === selecao.id) : undefined;
+  const caixaSelecionada = notaSelecionada && caixaDaNota(notaSelecionada);
   // Parada, a bola fica no começo do snap e cada caminho mostra a ordem na
   // ponta. Andando, só a bola aparece. Na bola parada, o desenho continua
   // igual durante o Play.
@@ -347,6 +411,34 @@ export function CampoJogada({
         />
       ))}
       {bola && <BolaSvg ponto={bola} frente={campo.frente} escala={1.1} />}
+      {desenho.notas?.map((n) => (
+        <NotaSvg key={n.id} nota={n} frente={campo.frente} selecionada={n.id === notaSelecionada?.id} />
+      ))}
+      {caixaSelecionada && (
+        <rect
+          data-ui=""
+          x={caixaSelecionada.esquerda - 0.3}
+          y={campo.frente - caixaSelecionada.cima - 0.3}
+          width={caixaSelecionada.largura + 0.6}
+          height={caixaSelecionada.altura + 0.6}
+          rx={0.55}
+          fill="none"
+          stroke="#f5b400"
+          strokeWidth={0.25}
+        />
+      )}
+      {notaSelecionada?.ponta && (
+        <circle
+          data-ui=""
+          cx={notaSelecionada.ponta[0]}
+          cy={campo.frente - notaSelecionada.ponta[1]}
+          r={0.42}
+          fill="#f5b400"
+          fillOpacity={0.85}
+          stroke="#ffffff"
+          strokeWidth={0.08}
+        />
+      )}
       {mira && <MiraSvg ponto={mira} largura={campo.largura} altura={altura} frente={campo.frente} />}
       {selecionado && (
         <circle

@@ -103,7 +103,21 @@ export type Traco = {
   parada?: boolean;
 };
 
-export type Desenho = { v: 1; jogadores: Jogador[]; tracos: Traco[] };
+/**
+ * Balão de anotação: um texto solto no campo, como "Ler o safety". Não é de
+ * nenhum jogador e não anda no Play.
+ */
+export type Nota = {
+  id: string;
+  texto: string;
+  /** Centro do balão, em jardas. */
+  x: number;
+  y: number;
+  /** Para onde a ponta do balão aponta, ou null para um balão sem ponta. */
+  ponta: Ponto | null;
+};
+
+export type Desenho = { v: 1; jogadores: Jogador[]; tracos: Traco[]; notas?: Nota[] };
 
 export const DESENHO_VAZIO: Desenho = { v: 1, jogadores: [], tracos: [] };
 
@@ -113,6 +127,8 @@ export const LIMITES = {
   pontos: 40,
   rotulo: 3,
   funcao: 280,
+  notas: 12,
+  nota: 120,
   nome: 80,
   formacao: 60,
   situacoes: 8,
@@ -149,15 +165,29 @@ const tracoSchema = z.object({
   parada: z.boolean().optional(),
 });
 
+const notaSchema = z.object({
+  id: idCurto,
+  texto: z.string().trim().max(LIMITES.nota),
+  x: coordX,
+  y: coordY,
+  ponta: z.tuple([coordX, coordY]).nullable(),
+});
+
 export const desenhoSchema = z
   .object({
     v: z.literal(1),
     jogadores: z.array(jogadorSchema).max(LIMITES.jogadores),
     tracos: z.array(tracoSchema).max(LIMITES.tracos),
+    // Balão sem texto é um que ficou pela metade: não vai para a jogada.
+    notas: z
+      .array(notaSchema)
+      .max(LIMITES.notas)
+      .optional()
+      .transform((ns) => ns?.filter((n) => n.texto.length > 0)),
   })
   .superRefine((d, ctx) => {
     const ids = new Set<string>();
-    for (const item of [...d.jogadores, ...d.tracos]) {
+    for (const item of [...d.jogadores, ...d.tracos, ...(d.notas ?? [])]) {
       if (ids.has(item.id)) ctx.addIssue({ code: "custom", message: "Identificador repetido no desenho." });
       ids.add(item.id);
     }
@@ -227,6 +257,7 @@ export function espelharDesenho(d: Desenho, largura: number): Desenho {
     ...d,
     jogadores: d.jogadores.map((j) => ({ ...j, x: x(j.x) })),
     tracos: d.tracos.map((t) => ({ ...t, pontos: t.pontos.map(([px, py]): Ponto => [x(px), py]) })),
+    ...(d.notas ? { notas: d.notas.map((n) => ({ ...n, x: x(n.x), ponta: n.ponta && [x(n.ponta[0]), n.ponta[1]] })) } : {}),
   };
 }
 
