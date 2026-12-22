@@ -189,11 +189,40 @@ function JogadorSvg({ jogador, frente }: { jogador: Jogador; frente: number }) {
   );
 }
 
+function MiraSvg({ ponto, largura, altura, frente }: { ponto: Ponto; largura: number; altura: number; frente: number }) {
+  const [x, y] = paraTela(frente, ponto);
+  const jardas = Number(Math.abs(ponto[1]).toFixed(1)).toLocaleString("pt-BR");
+  const naDireita = x > largura - 5;
+  return (
+    <g data-ui="" pointerEvents="none">
+      <g stroke="#56625b" strokeWidth={0.08} strokeOpacity={0.8}>
+        <line x1={x} x2={x} y1={0} y2={altura} />
+        <line x1={0} x2={largura} y1={y} y2={y} />
+      </g>
+      <text
+        x={naDireita ? x - 0.6 : x + 0.6}
+        y={y < 2 ? y + 1.6 : y - 0.6}
+        textAnchor={naDireita ? "end" : "start"}
+        fontSize={1.1}
+        fontWeight={700}
+        fontFamily={FONTE}
+        fill="#14201a"
+        stroke={FUNDO}
+        strokeWidth={0.3}
+        paintOrder="stroke"
+      >
+        {jardas} jd{ponto[1] < 0 ? " atrás" : ""}
+      </text>
+    </g>
+  );
+}
+
 export function CampoJogada({
   modalidade,
   desenho,
   selecao = null,
   rascunho = null,
+  mira = null,
   atenuarTracos = false,
   titulo,
   className,
@@ -205,6 +234,8 @@ export function CampoJogada({
   selecao?: Selecao;
   /** Traço sendo desenhado agora, ainda sem soltar o dedo. */
   rascunho?: Traco | null;
+  /** Cruz da grade, no ponto onde o próximo toque vai cair. */
+  mira?: Ponto | null;
   /** Traços mais claros, para os jogadores andando por cima aparecerem. */
   atenuarTracos?: boolean;
   /** Texto para leitor de tela. */
@@ -249,6 +280,7 @@ export function CampoJogada({
       {desenho.jogadores.map((j) => (
         <JogadorSvg key={j.id} jogador={j} frente={campo.frente} />
       ))}
+      {mira && <MiraSvg ponto={mira} largura={campo.largura} altura={altura} frente={campo.frente} />}
       {selecionado && (
         <circle
           data-ui=""

@@ -25,7 +25,7 @@ import {
 } from "@/lib/playbook";
 import { desenhoNoTempo, faseEm, montarRoteiro, type Fase } from "@/lib/playbookAnimacao";
 import { aplicarFormacao, FORMACOES, modeloPorChave } from "@/lib/playbookFormacoes";
-import { comprimento, distancia, distanciaALinha, simplificarAte } from "@/lib/playbookGeometria";
+import { comprimento, distancia, distanciaALinha, prenderNaGrade, simplificarAte } from "@/lib/playbookGeometria";
 import { baixarArquivo, gerarImagem, nomeDoArquivo, podeCompartilharArquivo } from "@/lib/playbookImagem";
 
 type Ferramenta = "mover" | TipoTraco;
@@ -38,7 +38,13 @@ type Arrasto =
       base: Omit<Traco, "pontos">;
       pontos: Ponto[];
       sobreJogador: string | null;
-    };
+    }
+  | { tipo: "grade"; pointerId: number; rota: RotaNaGrade; comecou: boolean; moveu: boolean; apertou: Ponto };
+
+/** Traço que está sendo montado ponto a ponto, com a grade ligada. */
+type RotaNaGrade = { base: Omit<Traco, "pontos">; inicio: Ponto };
+
+const CHAVE_GRADE = "prancheta-grade";
 
 const DICAS: Record<Ferramenta, string> = {
   mover: "Arraste os jogadores. Toque num jogador ou num traço para editar.",
@@ -168,6 +174,9 @@ export function Prancheta({
   const [curva, setCurva] = useState(false);
   const [selecao, setSelecao] = useState<Selecao>(null);
   const [rascunho, setRascunho] = useState<Traco | null>(null);
+  const [grade, setGrade] = useState(false);
+  const [rota, setRota] = useState<RotaNaGrade | null>(null);
+  const [mira, setMira] = useState<Ponto | null>(null);
   const [telaCheia, setTelaCheia] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [gerando, setGerando] = useState(false);
@@ -183,6 +192,63 @@ export function Prancheta({
   const rotuloRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setCompartilhavel(podeCompartilharArquivo()), []);
+
+  // A escolha da grade fica guardada neste aparelho.
+  useEffect(() => {
+    try {
+      setGrade(localStorage.getItem(CHAVE_GRADE) === "1");
+    } catch {
+      // Sem armazenamento, a grade só começa desligada.
+    }
+  }, []);
+
+  function alternarGrade() {
+    const nova = !grade;
+    encerrarRota();
+    setGrade(nova);
+    if (nova && ferramenta === "mover") setFerramenta("rota");
+    try {
+      localStorage.setItem(CHAVE_GRADE, nova ? "1" : "0");
+    } catch {
+      // Vale só até sair da página.
+    }
+  }
+
+  function encerrarRota() {
+    setRota(null);
+    setMira(null);
+  }
+
+  /** Pontos já marcados do traço da grade. */
+  function pontosDaRota(r: RotaNaGrade): Ponto[] {
+    return desenhoRef.current.tracos.find((t) => t.id === r.base.id)?.pontos ?? [r.inicio];
+  }
+
+  function concluirRota() {
+    if (rota && pontosDaRota(rota).length > 1) setSelecao({ tipo: "traco", id: rota.base.id });
+    encerrarRota();
+  }
+
+  /** Cada ponto entra na jogada na hora, e também no Desfazer. */
+  function marcarPonto(r: RotaNaGrade, ponto: Ponto) {
+    const pontos = pontosDaRota(r);
+    if (distancia(pontos[pontos.length - 1], ponto) < 0.05) {
+      // Tocou de novo no último ponto: terminou.
+      if (pontos.length > 1) setSelecao({ tipo: "traco", id: r.base.id });
+      else if (r.base.jogadorId) setSelecao({ tipo: "jogador", id: r.base.jogadorId });
+      encerrarRota();
+      return;
+    }
+    const traco: Traco = { ...r.base, pontos: [...pontos, ponto] };
+    const d = desenhoRef.current;
+    const existe = d.tracos.some((t) => t.id === traco.id);
+    aplicar({ ...d, tracos: existe ? d.tracos.map((t) => (t.id === traco.id ? traco : t)) : [...d.tracos, traco] }, d, true);
+    if (traco.pontos.length >= LIMITES.pontos) {
+      setAviso(`Chegou ao limite de ${LIMITES.pontos} pontos neste traço.`);
+      setSelecao({ tipo: "traco", id: traco.id });
+      encerrarRota();
+    }
+  }
 
   useEffect(() => {
     if (!aviso) return;
@@ -234,6 +300,7 @@ export function Prancheta({
     }
     if (!anim || tempoRef.current >= roteiro.total) tempoRef.current = 0;
     setSelecao(null);
+    encerrarRota();
     setAnim({ t: tempoRef.current, tocando: true });
   }
 
@@ -252,8 +319,9 @@ export function Prancheta({
   }
 
   /** Troca o desenho. Com `anterior`, a mudança entra no Desfazer. */
-  function aplicar(novo: Desenho, anterior: Desenho | null) {
+  function aplicar(novo: Desenho, anterior: Desenho | null, manterRota = false) {
     pararAnimacao();
+    if (!manterRota) encerrarRota();
     if (anterior) {
       passado.current = [...passado.current.slice(-59), anterior];
       futuro.current = [];
@@ -276,7 +344,7 @@ export function Prancheta({
     if (!anterior) return;
     futuro.current.push(desenhoRef.current);
     setVersao((v) => v + 1);
-    aplicar(anterior, null);
+    aplicar(anterior, null, anterior.tracos.some((t) => t.id === rota?.base.id));
     setSelecao((s) => selecaoAindaExiste(anterior, s));
   }
 
@@ -285,7 +353,7 @@ export function Prancheta({
     if (!proximo) return;
     passado.current.push(desenhoRef.current);
     setVersao((v) => v + 1);
-    aplicar(proximo, null);
+    aplicar(proximo, null, proximo.tracos.some((t) => t.id === rota?.base.id));
     setSelecao((s) => selecaoAindaExiste(proximo, s));
   }
 
@@ -363,6 +431,22 @@ export function Prancheta({
       return;
     }
 
+    if (grade && rota) {
+      // Tocar em cima de alguém do mesmo lado começa a rota dessa pessoa. No
+      // motion não, porque ele passa por cima dos companheiros.
+      const dono = desenhoRef.current.jogadores.find((x) => x.id === rota.base.jogadorId);
+      const alvo = jogadorEm(p, 0);
+      const trocou =
+        ferramenta !== "motion" && dono && alvo && alvo.id !== dono.id && alvo.lado === dono.lado && pontosDaRota(rota).length > 1;
+      if (!trocou) {
+        svgRef.current?.setPointerCapture(e.pointerId);
+        arrasto.current = { tipo: "grade", pointerId: e.pointerId, rota, comecou: false, moveu: true, apertou: p };
+        setMira(prenderNaGrade(p, rota.inicio, campo));
+        return;
+      }
+      encerrarRota();
+    }
+
     if (desenhoRef.current.tracos.length >= LIMITES.tracos) {
       setAviso(`Chegou ao limite de ${LIMITES.tracos} traços nesta jogada.`);
       return;
@@ -388,6 +472,15 @@ export function Prancheta({
     }
     svgRef.current?.setPointerCapture(e.pointerId);
     const base = { id: novoId(), jogadorId, tipo: ferramenta, cor, curva };
+    if (grade) {
+      const comeco: Ponto = j || ponta ? inicio : [Math.round(p[0]), Math.round(p[1]) || 0];
+      const nova: RotaNaGrade = { base, inicio: comeco };
+      arrasto.current = { tipo: "grade", pointerId: e.pointerId, rota: nova, comecou: true, moveu: false, apertou: p };
+      setSelecao(null);
+      setRota(nova);
+      setMira(comeco);
+      return;
+    }
     arrasto.current = { tipo: "traco", pointerId: e.pointerId, base, pontos: [inicio], sobreJogador: j?.id ?? null };
     setRascunho({ ...base, pontos: [inicio, inicio] });
   }
@@ -419,10 +512,21 @@ export function Prancheta({
 
   function aoMover(e: React.PointerEvent<SVGSVGElement>) {
     const a = arrasto.current;
+    if (!a && rota && !anim) {
+      // Mouse solto: a mira acompanha e mostra onde o próximo ponto vai cair.
+      const solto = lerPonto(e);
+      if (solto) setMira(prenderNaGrade(solto.p, rota.inicio, campo));
+      return;
+    }
     if (!a || a.pointerId !== e.pointerId) return;
     const lido = lerPonto(e);
     if (!lido) return;
     const { p } = lido;
+    if (a.tipo === "grade") {
+      if (distancia(a.apertou, p) >= 0.9) a.moveu = true;
+      if (a.moveu) setMira(prenderNaGrade(p, a.rota.inicio, campo));
+      return;
+    }
     if (a.tipo === "jogador") {
       const delta: Ponto = [p[0] - a.inicio[0], p[1] - a.inicio[1]];
       if (!a.moveu && Math.hypot(delta[0], delta[1]) < 0.2) return;
@@ -445,6 +549,17 @@ export function Prancheta({
 
     if (a.tipo === "jogador") {
       if (a.moveu) aplicar(desenhoRef.current, a.original);
+      return;
+    }
+
+    if (a.tipo === "grade") {
+      if (cancelado) {
+        if (a.comecou) encerrarRota();
+        return;
+      }
+      const fim = lerPonto(e);
+      // Só um toque no jogador começa a rota; arrastar já marca o primeiro ponto.
+      if (fim && a.moveu) marcarPonto(a.rota, prenderNaGrade(fim.p, a.rota.inicio, campo));
       return;
     }
 
@@ -554,6 +669,12 @@ export function Prancheta({
       }
       return;
     }
+    if (rota && (e.key === "Enter" || e.key === "Escape")) {
+      e.preventDefault();
+      e.stopPropagation();
+      concluirRota();
+      return;
+    }
     if (selecao && (e.key === "Delete" || e.key === "Backspace")) {
       e.preventDefault();
       apagarSelecionado();
@@ -647,6 +768,18 @@ export function Prancheta({
         aria-label="Ferramentas"
         className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] sm:flex-wrap sm:overflow-visible"
       >
+        <button
+          type="button"
+          aria-pressed={grade}
+          onClick={alternarGrade}
+          className={botaoFerramenta(grade)}
+          title="Marca a rota ponto a ponto, travando de jarda em jarda"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+            <path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" />
+          </svg>
+          Grade
+        </button>
         {(["mover", ...TIPOS_TRACO.map((t) => t.valor)] as Ferramenta[]).map((f) => (
           <button
             key={f}
@@ -654,6 +787,7 @@ export function Prancheta({
             aria-pressed={ferramenta === f}
             onClick={() => {
               pararAnimacao();
+              encerrarRota();
               setFerramenta(f);
             }}
             className={botaoFerramenta(ferramenta === f)}
@@ -710,10 +844,16 @@ export function Prancheta({
         </div>
       ) : (
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] sm:flex-wrap sm:overflow-visible">
-        <button type="button" onClick={tocar} className={botaoFerramenta(true)}>
-          <IconePlay />
-          Play
-        </button>
+        {rota ? (
+          <button type="button" onClick={concluirRota} className={`${botaoFerramenta(true)} min-w-[8.75rem] justify-center`}>
+            Concluir traço
+          </button>
+        ) : (
+          <button type="button" onClick={tocar} className={`${botaoFerramenta(true)} min-w-[8.75rem] justify-center`}>
+            <IconePlay />
+            Play
+          </button>
+        )}
         <button type="button" onClick={desfazer} disabled={passado.current.length === 0} className={botaoAcao}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
             <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -728,7 +868,7 @@ export function Prancheta({
         </button>
         <button type="button" onClick={apagarSelecionado} disabled={!selecao} className={botaoAcao}>
           <Icone nome="fechar" className="h-5 w-5" />
-          Apagar {selecao?.tipo === "traco" ? "traço" : selecao?.tipo === "jogador" ? "jogador" : "selecionado"}
+          Apagar
         </button>
         <button type="button" onClick={() => adicionarJogador("ataque")} className={botaoAcao}>
           <Icone nome="adicionar" className="h-5 w-5" />
@@ -768,10 +908,15 @@ export function Prancheta({
         {botaoTelaCheia}
       </div>
       )}
-      <p className="text-sm text-painel-suave">
+      {/* Altura fixa: a dica muda de tamanho e o campo não pode sair do lugar. */}
+      <p className="min-h-[3.75rem] text-sm text-painel-suave sm:min-h-10">
         {anim
           ? "Os jogadores fazem as rotas: motion antes do snap, o resto depois. Toque em Parar para voltar a editar."
-          : DICAS[ferramenta]}
+          : rota
+            ? "Toque em cada ponto. Para terminar, toque de novo no último ponto ou em Concluir traço."
+            : grade && ferramenta !== "mover"
+              ? "Toque no jogador e depois em cada ponto: trava de jarda em jarda. Para desenhar livre, desligue a Grade."
+              : DICAS[ferramenta]}
       </p>
       <p role="status" aria-live="polite" className={aviso ? "text-sm font-semibold text-forest-700" : "sr-only"}>
         {aviso ?? ""}
@@ -779,19 +924,30 @@ export function Prancheta({
     </div>
   );
 
+  // Com a grade, o traço em construção aparece inteiro, já até a mira.
+  const marcados = rota ? pontosDaRota(rota) : [];
+  const naGrade: Traco | null =
+    rota && mira && distancia(marcados[marcados.length - 1], mira) > 0.05 ? { ...rota.base, pontos: [...marcados, mira] } : null;
+  const visivel = naGrade ? { ...desenho, tracos: desenho.tracos.filter((t) => t.id !== naGrade.id) } : desenho;
+  const donoDaRota: Selecao = rota?.base.jogadorId ? { tipo: "jogador", id: rota.base.jogadorId } : null;
+
   const quadro = (
     <CampoJogada
       ref={svgRef}
       modalidade={modalidade}
-      desenho={anim ? desenhoNoTempo(desenho, roteiro, anim.t) : desenho}
-      selecao={anim ? null : selecao}
-      rascunho={anim ? null : rascunho}
+      desenho={anim ? desenhoNoTempo(desenho, roteiro, anim.t) : visivel}
+      selecao={anim ? null : rota ? donoDaRota : selecao}
+      rascunho={anim ? null : (naGrade ?? rascunho)}
+      mira={anim || !rota ? null : mira}
       atenuarTracos={Boolean(anim)}
       titulo={descricaoCampo}
       tabIndex={0}
       onPointerDown={aoApertar}
       onPointerMove={aoMover}
       onPointerUp={(e) => aoSoltar(e)}
+      onPointerLeave={() => {
+        if (!arrasto.current) setMira(null);
+      }}
       onPointerCancel={(e) => aoSoltar(e, true)}
       onKeyDown={aoTeclarNoCampo}
       className={`block h-auto select-none rounded-xl border border-painel-linha ${foco} ${

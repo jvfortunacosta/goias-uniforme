@@ -290,9 +290,8 @@ export function JogadaForm({
                 valor={modalidade}
                 aoMudar={trocarModalidade}
               />
-              {desenhoMexido && (
-                <p className="mt-1.5 text-sm text-painel-suave">Trocar a modalidade recomeça o desenho.</p>
-              )}
+              {/* Sempre na tela: se aparecesse no meio do desenho, empurraria o campo. */}
+              <p className="mt-1.5 text-sm text-painel-suave">Trocar a modalidade recomeça o desenho.</p>
             </div>
           )}
           <Segmentado rotulo="Unidade" nome="jogada-unidade" opcoes={UNIDADES} valor={unidade} aoMudar={trocarUnidade} />
@@ -395,7 +394,7 @@ export function JogadaForm({
             <span>
               <span className="block text-[15px] font-medium">Jogada pronta</span>
               <span className="block text-sm text-painel-suave">
-                Quando os atletas tiverem acesso ao site, eles vão ver só as jogadas prontas. Rascunho fica só com a comissão.
+                Na área do atleta aparecem só as jogadas prontas. Rascunho fica só com a comissão.
               </span>
             </span>
           </label>
