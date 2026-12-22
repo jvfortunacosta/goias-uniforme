@@ -10,6 +10,7 @@ export function EntrarForm() {
   const [email, setEmail] = useState("");
   const [codigo, setCodigo] = useState("");
   const [etapa, setEtapa] = useState<"email" | "codigo">("email");
+  const [jaTem, setJaTem] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -27,6 +28,7 @@ export function EntrarForm() {
       return;
     }
     if (etapa === "email") {
+      setJaTem(false);
       setEtapa("codigo");
       setOcupado(false);
     } else {
@@ -59,8 +61,16 @@ export function EntrarForm() {
       ) : (
         <div>
           <p className="mb-3 text-[15px]" role="status">
-            Se <strong className="break-all">{email.trim()}</strong> está no cadastro do time, o código chega em instantes. Olhe
-            também o spam.
+            {jaTem ? (
+              <>
+                Digite o código que a equipe mandou para <strong className="break-all">{email.trim()}</strong>.
+              </>
+            ) : (
+              <>
+                Se <strong className="break-all">{email.trim()}</strong> está no cadastro do time, o código chega em
+                instantes. Olhe também o spam.
+              </>
+            )}
           </p>
           <label htmlFor="codigo" className="mb-1 block text-sm font-medium">
             Código de 6 números
@@ -86,6 +96,21 @@ export function EntrarForm() {
       <button type="submit" disabled={ocupado || (etapa === "codigo" && codigo.length < 6)} className={`${botaoPrimario} w-full`}>
         {ocupado ? "Aguarde..." : etapa === "email" ? "Receber código" : "Entrar"}
       </button>
+      {etapa === "email" && (
+        <button
+          type="button"
+          onClick={(e) => {
+            // Sem pedir outro: um código novo anularia o que a equipe mandou.
+            if (!e.currentTarget.form?.reportValidity()) return;
+            setErro(null);
+            setJaTem(true);
+            setEtapa("codigo");
+          }}
+          className={`${linkAcao} w-full justify-center`}
+        >
+          Já tenho um código
+        </button>
+      )}
       {etapa === "codigo" && (
         <button
           type="button"

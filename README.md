@@ -12,8 +12,9 @@ Site e sistema de gestão da equipe de futebol americano **Goiás F.A.**: págin
 - Inscrição paga na seletiva. As edições ficam em `src/lib/seletivaEvento.ts`.
 
 **Área do atleta (`/atleta`)**
-- Entrada por código de 6 números enviado ao e-mail do cadastro, sem senha.
+- Entrada por código de 6 números enviado ao e-mail do cadastro, sem senha. A equipe também pode gerar o código na ficha.
 - Mensalidades, acordos e histórico de pagamento, só de quem paga. Se o atleta é menor, quem vê é o responsável.
+- Cadastro por link de convite: o atleta preenche e a equipe aprova em `/admin/atletas/convite`.
 - Jogadas prontas e vídeos da modalidade e da unidade do atleta, com a marcação "estudei".
 
 **Painel da equipe (`/admin`)**, com permissão por seção

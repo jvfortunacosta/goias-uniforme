@@ -17,6 +17,8 @@ import { segredoConfere } from "./segredo";
 export const COOKIE_ATLETA = "atleta_session";
 export const DURACAO_ATLETA_SEGUNDOS = 60 * 60 * 24 * 30;
 const VALIDADE_CODIGO_MS = 10 * 60 * 1000;
+// O código que a equipe manda pelo WhatsApp pode demorar mais pra ser lido.
+export const VALIDADE_CODIGO_EQUIPE_MS = 60 * 60 * 1000;
 const MAX_TENTATIVAS = 5;
 
 export type Acesso = Permissao & { atleta: Atleta };
@@ -42,13 +44,13 @@ export async function acessosDoEmail(email: string, hoje = hojeEmBrasilia()): Pr
 }
 
 /** Cria o código, ou devolve null se o e-mail não é de ninguém do time. */
-export async function criarCodigo(email: string): Promise<string | null> {
+export async function criarCodigo(email: string, validadeMs = VALIDADE_CODIGO_MS): Promise<string | null> {
   if ((await acessosDoEmail(email)).length === 0) return null;
   const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const dados = {
     codigoHash: resumoDoCodigo(email, codigo),
     tentativas: 0,
-    expiraEm: new Date(Date.now() + VALIDADE_CODIGO_MS),
+    expiraEm: new Date(Date.now() + validadeMs),
   };
   await prisma.codigoAtleta.upsert({ where: { email }, create: { email, ...dados }, update: dados });
   return codigo;

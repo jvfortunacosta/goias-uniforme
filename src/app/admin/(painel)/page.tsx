@@ -120,6 +120,16 @@ export default async function AdminInicioPage() {
       href: "/admin/seletiva?status=pendente",
     });
   }
+  if (pendencias.convites > 0) {
+    tarefas.push({
+      icone: "atletas",
+      tom: "alerta",
+      titulo: plural(pendencias.convites, "cadastro para aprovar", "cadastros para aprovar"),
+      detalhe: "Chegaram pelo link de convite.",
+      acao: "Conferir",
+      href: "/admin/atletas/convite",
+    });
+  }
   if (pendencias.cadastros > 0) {
     tarefas.push({
       icone: "atletas",
