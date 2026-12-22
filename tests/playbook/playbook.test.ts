@@ -193,6 +193,23 @@ test("cada jogador segue os próprios traços: motion antes do snap e a rota dep
   assert.deepEqual(x.depois, [[5, -1], [5, 9]]);
 });
 
+test("no Play o jogador faz só a rota padrão: as opções pontilhadas ficam paradas", () => {
+  // Rota cheia até 5 jardas e, do fim dela, duas opções (para dentro e fundo).
+  const d = desenhoComMotion();
+  d.tracos = [
+    { id: "x1", jogadorId: "x", tipo: "rota", cor: "vermelho", curva: false, pontos: [[5, -1], [5, 5]] },
+    { id: "o1", jogadorId: "x", tipo: "opcao", cor: "vermelho", curva: false, pontos: [[5, 5], [12, 8]] },
+    { id: "o2", jogadorId: "x", tipo: "opcao", cor: "vermelho", curva: false, pontos: [[5, 5], [5, 18]] },
+    // Opção desenhada sozinha, sem rota: o jogador fica parado.
+    { id: "o3", jogadorId: "h", tipo: "opcao", cor: "laranja", curva: false, pontos: [[13, -2], [13, 10]] },
+  ];
+  const percursos = montarPercursos(d);
+  assert.deepEqual(percursos.map((p) => p.jogadorId), ["x"]);
+  assert.deepEqual(percursos[0].depois, [[5, -1], [5, 5]], "para no fim da rota cheia");
+  const fim = desenhoNoTempo(d, montarRoteiro(d), montarRoteiro(d).total);
+  assert.deepEqual([fim.jogadores[1].x, fim.jogadores[1].y], [5, 5]);
+});
+
 test("ninguém sai antes do snap, a não ser quem está em motion", () => {
   const d = desenhoComMotion();
   const r = montarRoteiro(d);
