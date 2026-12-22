@@ -43,6 +43,12 @@ export function CadastroForm({
 
   const menor = ehMenor({ dataNascimento: form.dataNascimento || null }, hoje);
 
+  function mudar(nome: Campo, valor: string) {
+    setForm((f) => ({ ...f, [nome]: valor }));
+    // Corrigiu o campo: o erro antigo sai.
+    setErros(({ [nome]: _, ...resto }) => resto);
+  }
+
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setOcupado(true);
@@ -97,7 +103,7 @@ export function CadastroForm({
           id={nome}
           name={nome}
           value={form[nome]}
-          onChange={(e) => setForm((f) => ({ ...f, [nome]: e.target.value }))}
+          onChange={(e) => mudar(nome, e.target.value)}
           onBlur={formatar && ((e) => setForm((f) => ({ ...f, [nome]: formatar(e.target.value) })))}
           aria-invalid={erros[nome] ? true : undefined}
           aria-describedby={descricao || undefined}
@@ -176,7 +182,7 @@ export function CadastroForm({
                   name="planoId"
                   value={p.id}
                   checked={form.planoId === p.id}
-                  onChange={() => setForm((f) => ({ ...f, planoId: p.id }))}
+                  onChange={() => mudar("planoId", p.id)}
                   className="h-4 w-4 accent-forest-500"
                 />
                 <span className="flex-1 font-medium">{p.nome}</span>
