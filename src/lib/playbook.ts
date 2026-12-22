@@ -69,6 +69,7 @@ export const TIPOS_TRACO = [
   { valor: "bloqueio", label: "Bloqueio" },
   { valor: "motion", label: "Motion" },
   { valor: "zona", label: "Zona" },
+  { valor: "bola", label: "Bola" },
 ] as const;
 export type TipoTraco = (typeof TIPOS_TRACO)[number]["valor"];
 const CHAVES_TIPOS = TIPOS_TRACO.map((t) => t.valor) as [TipoTraco, ...TipoTraco[]];
@@ -192,6 +193,31 @@ export function separarSituacoes(texto: string): string[] {
     lista.push(s);
   }
   return lista.slice(0, LIMITES.situacoes);
+}
+
+/**
+ * Caminhos da bola, na ordem em que ela anda: o primeiro é o snap, os outros
+ * são os passes. A ordem é a da lista de traços.
+ */
+export const caminhosDaBola = (d: Desenho) => d.tracos.filter((t) => t.tipo === "bola");
+
+/**
+ * Onde desenhar a bola ou o número dela: ao lado do jogador, se o ponto cair
+ * em cima de alguém, para não cobrir a letra da posição.
+ */
+export function aoLadoDoJogador(p: Ponto, jogadores: Jogador[]): Ponto {
+  const emCima = jogadores.some((j) => Math.hypot(j.x - p[0], j.y - p[1]) < RAIO_JOGADOR + 0.35);
+  return emCima ? [p[0] + RAIO_JOGADOR + 0.25, p[1] + 0.55] : p;
+}
+
+/** Flip: a jogada vai para o outro lado do campo, como num espelho. */
+export function espelharDesenho(d: Desenho, largura: number): Desenho {
+  const x = (v: number) => arredondar(Math.min(Math.max(largura - v, -5), 60));
+  return {
+    ...d,
+    jogadores: d.jogadores.map((j) => ({ ...j, x: x(j.x) })),
+    tracos: d.tracos.map((t) => ({ ...t, pontos: t.pontos.map(([px, py]): Ponto => [x(px), py]) })),
+  };
 }
 
 /** Identificador curto para jogadores e traços. */
