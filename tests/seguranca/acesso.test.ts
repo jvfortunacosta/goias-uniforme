@@ -15,4 +15,5 @@ test("rotas desconhecidas continuam exigindo master", () => {
 test("rotas mapeadas continuam presas à própria seção", () => {
   assert.equal(secaoDoCaminho("seletiva"), "seletiva");
   assert.equal(secaoDoCaminho("jogos"), "agenda");
+  assert.equal(secaoDoCaminho("playbook"), "playbook");
 });

@@ -46,6 +46,14 @@ const DESENHOS = {
       <circle cx="19" cy="12" r="1.2" />
     </>
   ),
+  playbook: (
+    <>
+      <rect x="4.5" y="4" width="15" height="17" rx="2" />
+      <path d="M9 4V3h6v1M8 9.5l3 3m0-3-3 3" />
+      <circle cx="15.5" cy="15.5" r="2" />
+      <path d="M10.5 15.5h2.5" />
+    </>
+  ),
   adicionar: <path d="M12 5v14M5 12h14" />,
   busca: (
     <>

@@ -32,6 +32,11 @@ const AREAS: Area[] = [
     paginas: [{ href: "/admin/atletas", secao: "mensalidades", label: "Atletas" }],
   },
   {
+    nome: "Playbook",
+    icone: "playbook",
+    paginas: [{ href: "/admin/playbook", secao: "playbook", label: "Playbook" }],
+  },
+  {
     nome: "Seletiva",
     icone: "seletiva",
     contador: "seletiva",
@@ -67,7 +72,7 @@ const USUARIOS: Area = {
 };
 
 // Ordem dos atalhos na barra de baixo do celular; o resto fica em "Mais".
-const ATALHOS_CELULAR = ["Mensalidades", "Loja", "Seletiva", "Site", "Atletas"];
+const ATALHOS_CELULAR = ["Mensalidades", "Loja", "Seletiva", "Site", "Atletas", "Playbook"];
 
 function nivelDeAcesso(isMaster: boolean, permissoes: string[]) {
   if (isMaster) return "Acesso total";
