@@ -1,6 +1,7 @@
 import {
   alturaDoCampo,
   aoLadoDoJogador,
+  bolaParada,
   CAMPOS,
   caminhosDaBola,
   CORES,
@@ -302,8 +303,9 @@ export function CampoJogada({
   const tracoSelecionado =
     selecao?.tipo === "traco" ? desenho.tracos.find((t) => t.id === selecao.id) : undefined;
   // Parada, a bola fica no começo do snap e cada caminho mostra a ordem na
-  // ponta. Andando, só a bola aparece.
-  const caminhos = atenuarTracos ? [] : caminhosDaBola(desenho);
+  // ponta. Andando, só a bola aparece. Na bola parada, o desenho continua
+  // igual durante o Play.
+  const caminhos = atenuarTracos && !bolaParada(desenho) ? [] : caminhosDaBola(desenho);
 
   return (
     <svg
