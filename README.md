@@ -2,7 +2,7 @@
 
 Site e sistema de gestão da equipe de futebol americano **Goiás F.A.**: página institucional, loja de uniformes, seletiva, mensalidades, playbook e área do atleta.
 
-🔗 **Site:** [goiasfa.com.br](https://goiasfa.com.br)
+🔗 **Site:** [goiasfa.vercel.app](https://goiasfa.vercel.app)
 
 ## O que o sistema faz
 
@@ -79,12 +79,12 @@ Os vídeos podem mostrar menores, então o bucket **não pode ter acesso públic
 
 1. No Cloudflare R2, crie um bucket separado do de imagens. Não ligue o endereço `r2.dev` nem um domínio próprio nele.
 2. Dê à chave de `R2_ACCESS_KEY_ID` permissão de leitura e escrita também nesse bucket.
-3. Nas configurações do bucket, cadastre esta regra de CORS, com o endereço do site:
+3. Nas configurações do bucket, cadastre esta regra de CORS, com o endereço do site (se o domínio próprio entrar no ar, acrescente-o):
 
 ```json
 [
   {
-    "AllowedOrigins": ["https://goiasfa.com.br"],
+    "AllowedOrigins": ["https://goiasfa.vercel.app"],
     "AllowedMethods": ["GET", "HEAD", "PUT"],
     "AllowedHeaders": ["Content-Type"],
     "MaxAgeSeconds": 3600
