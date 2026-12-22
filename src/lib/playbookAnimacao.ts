@@ -1,9 +1,11 @@
-import type { Desenho, Ponto, TipoTraco, Traco } from "./playbook";
+import { aoLadoDoJogador, caminhosDaBola, type Desenho, type Ponto, type TipoTraco, type Traco } from "./playbook";
 import { comprimento, distancia } from "./playbookGeometria";
 
 // Animação da jogada: cada jogador percorre os traços que saem dele. O motion
 // acontece antes do snap; depois do snap todos andam ao mesmo tempo, na
-// mesma velocidade. Sem React, para dar para testar.
+// mesma velocidade. A bola segue os caminhos dela na ordem: o primeiro sai no
+// snap, e cada passe é lançado para chegar quando o recebedor passa pelo
+// ponto. Sem React, para dar para testar.
 
 /** Jardas por segundo na velocidade normal. */
 export const VELOCIDADE = 6;
@@ -12,8 +14,27 @@ const FATOR_MOTION = 0.6;
 const PAUSA_INICIAL = 0.4;
 const PAUSA_SNAP = 0.5;
 const PAUSA_FINAL = 0.8;
+/** Jardas por segundo da bola no ar. */
+export const VELOCIDADE_BOLA = 15;
+/** Tempo mínimo com a bola na mão antes do passe seguinte. */
+const NA_MAO = 0.4;
+/** Distância em que o recebedor alcança a bola. */
+const ALCANCE = 2;
+/** A bola na mão fica ao lado do jogador, sem cobrir a letra. */
+const NA_MAO_DESLOCAMENTO: Ponto = [0.75, 0.45];
 
 export type Percurso = { jogadorId: string; antes: Ponto[]; depois: Ponto[] };
+
+export type Voo = {
+  pontos: Ponto[];
+  inicio: number;
+  fim: number;
+  /** Onde a bola está quando sai e quando chega: o caminho é ajustado entre os dois. */
+  saida: Ponto;
+  chegada: Ponto;
+  /** Quem fica com a bola quando ela chega. */
+  recebedor: string | null;
+};
 
 export type Roteiro = {
   percursos: Percurso[];
@@ -23,6 +44,7 @@ export type Roteiro = {
   inicioJogada: number;
   fimJogada: number;
   total: number;
+  voos: Voo[];
 };
 
 export type Fase = "antes" | "motion" | "snap" | "jogada" | "fim";
@@ -68,7 +90,7 @@ export function pontoNaDistancia(pontos: Ponto[], d: number): Ponto {
 
 // Se dois traços saem do mesmo ponto, o jogador segue o principal: a opção é
 // a alternativa, então fica por último.
-const PRIORIDADE: Record<TipoTraco, number> = { motion: 0, rota: 1, bloqueio: 2, zona: 3, opcao: 4 };
+const PRIORIDADE: Record<TipoTraco, number> = { motion: 0, rota: 1, bloqueio: 2, zona: 3, opcao: 4, bola: 5 };
 const PERTO = 0.6;
 
 function juntar(destino: Ponto[], pontos: Ponto[]) {
@@ -82,7 +104,8 @@ function juntar(destino: Ponto[], pontos: Ponto[]) {
 export function montarPercursos(desenho: Desenho): Percurso[] {
   const percursos: Percurso[] = [];
   for (const j of desenho.jogadores) {
-    const restantes = desenho.tracos.filter((t) => t.jogadorId === j.id);
+    // O caminho da bola sai do jogador, mas quem anda é a bola.
+    const restantes = desenho.tracos.filter((t) => t.jogadorId === j.id && t.tipo !== "bola");
     if (restantes.length === 0) continue;
     const antes: Ponto[] = [[j.x, j.y]];
     const depois: Ponto[] = [];
@@ -121,8 +144,121 @@ export function montarRoteiro(desenho: Desenho): Roteiro {
   const inicioMotion = PAUSA_INICIAL;
   const snap = inicioMotion + maiorMotion / (VELOCIDADE * FATOR_MOTION);
   const inicioJogada = snap + (maiorMotion > 0 ? PAUSA_SNAP : 0);
-  const fimJogada = inicioJogada + maiorJogada / VELOCIDADE;
-  return { percursos, inicioMotion, snap, inicioJogada, fimJogada, total: fimJogada + PAUSA_FINAL };
+  const fimDosJogadores = inicioJogada + maiorJogada / VELOCIDADE;
+  const r: Roteiro = {
+    percursos,
+    inicioMotion,
+    snap,
+    inicioJogada,
+    fimJogada: fimDosJogadores,
+    total: fimDosJogadores + PAUSA_FINAL,
+    voos: [],
+  };
+  r.voos = montarVoos(desenho, r);
+  const fimDaBola = Math.max(0, ...r.voos.map((v) => v.fim));
+  r.fimJogada = Math.max(fimDosJogadores, fimDaBola);
+  r.total = r.fimJogada + PAUSA_FINAL;
+  return r;
+}
+
+/** Onde cada jogador está no segundo `t`, inclusive quem não anda. */
+function posicaoDoJogador(desenho: Desenho, r: Roteiro, id: string, t: number): Ponto | null {
+  const p = r.percursos.find((x) => x.jogadorId === id);
+  if (p) return posicaoEm(p, r, t);
+  const j = desenho.jogadores.find((x) => x.id === id);
+  return j ? [j.x, j.y] : null;
+}
+
+const somar = (a: Ponto, b: Ponto): Ponto => [a[0] + b[0], a[1] + b[1]];
+
+/** Primeiro momento em que o jogador passa a até ALCANCE jardas do ponto, já correndo. */
+function quandoPassaPor(p: Percurso, r: Roteiro, alvo: Ponto): { t: number; dist: number } | null {
+  if (p.depois.length < 2) return null;
+  const total = comprimento(p.depois);
+  let melhor: { t: number; dist: number } | null = null;
+  for (let d = 0; d <= total + 1e-9; d += 0.25) {
+    const dist = distancia(pontoNaDistancia(p.depois, d), alvo);
+    if (dist <= ALCANCE && (!melhor || dist < melhor.dist - 1e-9)) melhor = { t: r.inicioJogada + d / VELOCIDADE, dist };
+  }
+  return melhor;
+}
+
+function montarVoos(desenho: Desenho, r: Roteiro): Voo[] {
+  const voos: Voo[] = [];
+  for (const [i, traco] of caminhosDaBola(desenho).entries()) {
+    const pontos = pontosDoTraco(traco);
+    const fimDoCaminho = pontos[pontos.length - 1];
+    const tempoNoAr = comprimento(pontos) / VELOCIDADE_BOLA;
+    const anterior = voos[i - 1];
+
+    // O primeiro caminho é o snap. Os outros são passes: saem depois que a
+    // bola chegou e, se alguém corre até o fim do caminho, chegam junto com ele.
+    let inicio = r.snap;
+    let alvo: string | null = null;
+    if (anterior) {
+      inicio = anterior.fim + NA_MAO;
+      const encontros = r.percursos
+        .filter((p) => p.jogadorId !== anterior.recebedor)
+        .map((p) => ({ id: p.jogadorId, passa: quandoPassaPor(p, r, fimDoCaminho) }))
+        .filter((x): x is { id: string; passa: { t: number; dist: number } } => x.passa !== null)
+        .sort((a, b) => a.passa.dist - b.passa.dist);
+      if (encontros[0]) {
+        alvo = encontros[0].id;
+        inicio = Math.max(inicio, encontros[0].passa.t - tempoNoAr);
+      }
+    }
+    const fim = inicio + tempoNoAr;
+
+    // Quem pega: o alvo do passe, ou quem estiver mais perto quando a bola chega.
+    let recebedor = alvo;
+    if (!recebedor) {
+      let menor = ALCANCE;
+      for (const j of desenho.jogadores) {
+        const onde = posicaoDoJogador(desenho, r, j.id, fim);
+        const dist = onde ? distancia(onde, fimDoCaminho) : Infinity;
+        if (dist <= menor && j.id !== anterior?.recebedor) {
+          menor = dist;
+          recebedor = j.id;
+        }
+      }
+    }
+    const naMaoDe = (id: string | null, t: number) => {
+      const onde = id ? posicaoDoJogador(desenho, r, id, t) : null;
+      return onde ? somar(onde, NA_MAO_DESLOCAMENTO) : null;
+    };
+    const saida = anterior
+      ? (naMaoDe(anterior.recebedor, inicio) ?? anterior.chegada)
+      : aoLadoDoJogador(pontos[0], desenho.jogadores);
+    const chegada = naMaoDe(recebedor, fim) ?? fimDoCaminho;
+    voos.push({ pontos, inicio, fim, saida, chegada, recebedor });
+  }
+  return voos;
+}
+
+/** Onde a bola está no segundo `t`, ou null se a jogada não tem bola. */
+export function bolaNoTempo(desenho: Desenho, r: Roteiro, t: number): Ponto | null {
+  if (r.voos.length === 0) return null;
+  const naMao = (v: Voo, quando: number): Ponto => {
+    const onde = v.recebedor ? posicaoDoJogador(desenho, r, v.recebedor, quando) : null;
+    return onde ? somar(onde, NA_MAO_DESLOCAMENTO) : v.chegada;
+  };
+  for (const [i, v] of r.voos.entries()) {
+    if (t < v.inicio) return i === 0 ? v.saida : naMao(r.voos[i - 1], t);
+    if (t <= v.fim) {
+      const total = comprimento(v.pontos);
+      const d = (t - v.inicio) * VELOCIDADE_BOLA;
+      const s = total === 0 ? 1 : Math.min(d / total, 1);
+      const p = pontoNaDistancia(v.pontos, d);
+      const p0 = v.pontos[0];
+      const pn = v.pontos[v.pontos.length - 1];
+      // O desenho é a referência; a bola sai da mão de quem lança e chega na de quem pega.
+      return [
+        p[0] + (v.saida[0] - p0[0]) * (1 - s) + (v.chegada[0] - pn[0]) * s,
+        p[1] + (v.saida[1] - p0[1]) * (1 - s) + (v.chegada[1] - pn[1]) * s,
+      ];
+    }
+  }
+  return naMao(r.voos[r.voos.length - 1], t);
 }
 
 /** Onde o jogador está no segundo `t` da animação. */

@@ -1,6 +1,8 @@
 import {
   alturaDoCampo,
+  aoLadoDoJogador,
   CAMPOS,
+  caminhosDaBola,
   CORES,
   RAIO_JOGADOR,
   type Desenho,
@@ -29,6 +31,8 @@ const NUMERO_CAMPO = "#8aa394";
 const SCRIMMAGE = "#2f6fd6";
 const ESPESSURA = 0.24;
 const SETA = 1.15;
+const COURO = "#8a4b24";
+const COURO_ESCURO = "#4f2812";
 
 export type Selecao = { tipo: "jogador" | "traco"; id: string } | null;
 
@@ -107,6 +111,21 @@ export function TracoSvg({ traco, frente, fantasma = false }: { traco: Traco; fr
     );
   }
 
+  if (traco.tipo === "bola") {
+    // A ponta não tem seta: leva o número da ordem, desenhado por cima de tudo.
+    return (
+      <g opacity={opacidade}>
+        <path
+          d={traco.curva ? caminhoCurvo(pontos) : caminhoReto(pontos)}
+          {...linha}
+          stroke={COURO}
+          strokeWidth={ESPESSURA * 0.85}
+          strokeDasharray="0.45 0.35"
+        />
+      </g>
+    );
+  }
+
   if (traco.tipo === "zona") {
     return (
       <g opacity={opacidade}>
@@ -139,6 +158,36 @@ export function TracoSvg({ traco, frente, fantasma = false }: { traco: Traco; fr
     <g opacity={opacidade}>
       <path d={d} {...linha} strokeDasharray={traco.tipo === "opcao" ? "0.7 0.5" : undefined} />
       <polygon points={seta.map((p) => p.join(",")).join(" ")} fill={cor} />
+    </g>
+  );
+}
+
+/** Bola de futebol americano, com os cadarços. */
+export function BolaSvg({ ponto, frente, escala = 1 }: { ponto: Ponto; frente: number; escala?: number }) {
+  const [x, y] = paraTela(frente, ponto);
+  const rx = 0.62 * escala;
+  const ry = 0.38 * escala;
+  return (
+    <g transform={`rotate(-35 ${x} ${y})`}>
+      <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={COURO} stroke="#ffffff" strokeWidth={0.09} />
+      <g stroke="#ffffff" strokeWidth={0.07} strokeLinecap="round">
+        <line x1={x - rx * 0.42} x2={x + rx * 0.42} y1={y} y2={y} />
+        {[-0.25, 0, 0.25].map((k) => (
+          <line key={k} x1={x + rx * k} x2={x + rx * k} y1={y - ry * 0.32} y2={y + ry * 0.32} />
+        ))}
+      </g>
+    </g>
+  );
+}
+
+function NumeroDaBola({ ponto, frente, numero }: { ponto: Ponto; frente: number; numero: number }) {
+  const [x, y] = paraTela(frente, ponto);
+  return (
+    <g>
+      <circle cx={x} cy={y} r={0.52} fill={COURO_ESCURO} stroke="#ffffff" strokeWidth={0.08} />
+      <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontFamily={FONTE} fontWeight={700} fontSize={0.66} fill="#ffffff">
+        {numero}
+      </text>
     </g>
   );
 }
@@ -224,6 +273,7 @@ export function CampoJogada({
   rascunho = null,
   mira = null,
   atenuarTracos = false,
+  bola = null,
   titulo,
   className,
   ref,
@@ -238,6 +288,8 @@ export function CampoJogada({
   mira?: Ponto | null;
   /** Traços mais claros, para os jogadores andando por cima aparecerem. */
   atenuarTracos?: boolean;
+  /** Bola em movimento, durante a animação. */
+  bola?: Ponto | null;
   /** Texto para leitor de tela. */
   titulo: string;
   className?: string;
@@ -249,6 +301,9 @@ export function CampoJogada({
     selecao?.tipo === "jogador" ? desenho.jogadores.find((j) => j.id === selecao.id) : undefined;
   const tracoSelecionado =
     selecao?.tipo === "traco" ? desenho.tracos.find((t) => t.id === selecao.id) : undefined;
+  // Parada, a bola fica no começo do snap e cada caminho mostra a ordem na
+  // ponta. Andando, só a bola aparece.
+  const caminhos = atenuarTracos ? [] : caminhosDaBola(desenho);
 
   return (
     <svg
@@ -280,6 +335,16 @@ export function CampoJogada({
       {desenho.jogadores.map((j) => (
         <JogadorSvg key={j.id} jogador={j} frente={campo.frente} />
       ))}
+      {caminhos[0] && <BolaSvg ponto={aoLadoDoJogador(caminhos[0].pontos[0], desenho.jogadores)} frente={campo.frente} />}
+      {caminhos.map((t, i) => (
+        <NumeroDaBola
+          key={t.id}
+          numero={i + 1}
+          frente={campo.frente}
+          ponto={aoLadoDoJogador(t.pontos[t.pontos.length - 1], desenho.jogadores)}
+        />
+      ))}
+      {bola && <BolaSvg ponto={bola} frente={campo.frente} escala={1.1} />}
       {mira && <MiraSvg ponto={mira} largura={campo.largura} altura={altura} frente={campo.frente} />}
       {selecionado && (
         <circle

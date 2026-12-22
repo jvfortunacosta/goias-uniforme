@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   CAMPOS,
   desenhoSchema,
+  espelharDesenho,
   jogadaSchema,
   LIMITES,
   separarSituacoes,
@@ -13,6 +14,7 @@ import {
 import { aplicarFormacao, desenhoInicial, FORMACOES, jogadoresDoModelo } from "@/lib/playbookFormacoes";
 import { comprimento, prenderNaGrade, simplificar, simplificarAte, zigueZague } from "@/lib/playbookGeometria";
 import {
+  bolaNoTempo,
   desenhoNoTempo,
   faseEm,
   montarPercursos,
@@ -241,4 +243,65 @@ test("traço em curva vira um caminho que passa pelos pontos desenhados", () => 
 test("jogada sem rotas não tem o que animar", () => {
   const r = montarRoteiro(desenhoInicial("fullpad", "ataque"));
   assert.equal(r.percursos.length, 0);
+});
+
+// Snap do center para o QB e passe para o X, que corre 20 jardas em linha reta.
+function desenhoComPasse(): Desenho {
+  return {
+    v: 1,
+    jogadores: [
+      { id: "c", lado: "ataque", rotulo: "C", x: 20, y: -0.5, cor: "preto", funcao: "" },
+      { id: "q", lado: "ataque", rotulo: "QB", x: 20, y: -5, cor: "preto", funcao: "" },
+      { id: "x", lado: "ataque", rotulo: "X", x: 5, y: -1, cor: "verde", funcao: "" },
+    ],
+    tracos: [
+      { id: "rx", jogadorId: "x", tipo: "rota", cor: "verde", curva: false, pontos: [[5, -1], [5, 19]] },
+      { id: "b1", jogadorId: "c", tipo: "bola", cor: "preto", curva: false, pontos: [[20, -0.5], [20, -5]] },
+      { id: "b2", jogadorId: null, tipo: "bola", cor: "preto", curva: false, pontos: [[20, -5], [5, 14]] },
+    ],
+  };
+}
+
+test("flip: a jogada vai para o outro lado e volta igual", () => {
+  const d = desenhoComPasse();
+  const largura = CAMPOS.fullpad.largura;
+  const virada = espelharDesenho(d, largura);
+  assert.ok(valida(virada));
+  const x = virada.jogadores.find((j) => j.id === "x")!;
+  assert.deepEqual([x.x, x.y], [48.3, -1], "o X da esquerda vai para a direita, na mesma profundidade");
+  assert.deepEqual(virada.tracos[0].pontos, [[48.3, -1], [48.3, 19]]);
+  const deVolta = espelharDesenho(virada, largura);
+  deVolta.jogadores.forEach((j, i) => assert.ok(Math.abs(j.x - d.jogadores[i].x) <= 0.05, `${j.id} volta ao lugar`));
+  deVolta.tracos.forEach((t, i) =>
+    t.pontos.forEach(([px], k) => assert.ok(Math.abs(px - d.tracos[i].pontos[k][0]) <= 0.05))
+  );
+});
+
+test("o caminho da bola é aceito e não faz o jogador andar", () => {
+  const d = desenhoComPasse();
+  assert.ok(valida(d));
+  assert.deepEqual(
+    montarPercursos(d).map((p) => p.jogadorId),
+    ["x"],
+    "o center só tem o caminho da bola, então fica parado"
+  );
+});
+
+test("bola: o snap sai no snap e o passe chega junto com o recebedor", () => {
+  const d = desenhoComPasse();
+  const r = montarRoteiro(d);
+  assert.equal(r.voos.length, 2);
+  const [snap, passe] = r.voos;
+  assert.equal(snap.inicio, r.snap);
+  assert.equal(snap.recebedor, "q");
+  assert.equal(passe.recebedor, "x");
+  // O X chega ao ponto do passe (15 jardas) em 15 / VELOCIDADE depois do snap.
+  assert.ok(Math.abs(passe.fim - (r.inicioJogada + 15 / VELOCIDADE)) < 0.05, `chegada ${passe.fim}`);
+  assert.ok(passe.inicio >= snap.fim, "só lança depois de pegar o snap");
+
+  const antes = bolaNoTempo(d, r, 0)!;
+  assert.ok(antes[0] > 20 && Math.abs(antes[1] - -0.5) < 1, "antes do snap a bola está ao lado do center");
+  const fim = bolaNoTempo(d, r, r.total)!;
+  assert.ok(Math.abs(fim[0] - 5.75) < 0.01 && Math.abs(fim[1] - 19.45) < 0.01, `no fim está com o X (${fim})`);
+  assert.equal(bolaNoTempo(desenhoComMotion(), montarRoteiro(desenhoComMotion()), 1), null, "jogada sem bola");
 });

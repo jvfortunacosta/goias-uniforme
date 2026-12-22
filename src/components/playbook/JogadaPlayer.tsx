@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { botaoPrimario, botaoSecundario } from "@/components/AdminUi";
 import { CampoJogada } from "@/components/playbook/CampoJogada";
 import type { Desenho, Modalidade } from "@/lib/playbook";
-import { desenhoNoTempo, montarRoteiro } from "@/lib/playbookAnimacao";
+import { bolaNoTempo, desenhoNoTempo, montarRoteiro } from "@/lib/playbookAnimacao";
 
 /** A jogada para assistir, sem edição. */
 export function JogadaPlayer({
@@ -50,12 +50,13 @@ export function JogadaPlayer({
       <CampoJogada
         modalidade={modalidade}
         desenho={t > 0 ? desenhoNoTempo(desenho, roteiro, t) : desenho}
+        bola={t > 0 ? bolaNoTempo(desenho, roteiro, t) : null}
         selecao={destaque && t === 0 ? { tipo: "jogador", id: destaque } : null}
         atenuarTracos={t > 0}
         titulo={`Desenho da jogada ${nome}`}
         className="block w-full"
       />
-      {roteiro.percursos.length > 0 && (
+      {(roteiro.percursos.length > 0 || roteiro.voos.length > 0) && (
         <div className="flex flex-wrap gap-2.5 border-t border-painel-linha p-3">
           <button type="button" onClick={alternar} className={botaoPrimario}>
             {tocando ? "Pausar" : t > 0 && t < roteiro.total ? "Continuar" : "Ver a jogada"}

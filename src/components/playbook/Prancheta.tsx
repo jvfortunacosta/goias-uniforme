@@ -8,7 +8,9 @@ import {
   alturaDoCampo,
   arredondar,
   CAMPOS,
+  caminhosDaBola,
   CORES,
+  espelharDesenho,
   LIMITES,
   NOMES_CORES,
   novoId,
@@ -23,7 +25,7 @@ import {
   type TipoTraco,
   type Traco,
 } from "@/lib/playbook";
-import { desenhoNoTempo, faseEm, montarRoteiro, type Fase } from "@/lib/playbookAnimacao";
+import { bolaNoTempo, desenhoNoTempo, faseEm, montarRoteiro, type Fase } from "@/lib/playbookAnimacao";
 import { aplicarFormacao, FORMACOES, modeloPorChave } from "@/lib/playbookFormacoes";
 import { comprimento, distancia, distanciaALinha, prenderNaGrade, simplificarAte } from "@/lib/playbookGeometria";
 import { baixarArquivo, gerarImagem, nomeDoArquivo, podeCompartilharArquivo } from "@/lib/playbookImagem";
@@ -53,6 +55,7 @@ const DICAS: Record<Ferramenta, string> = {
   bloqueio: "Desenhe até o ponto do bloqueio. O traço termina num T.",
   motion: "Desenhe o motion antes do snap. Para a rota depois dele, comece no fim do zigue-zague.",
   zona: "Desenhe do defensor até a área que ele cobre.",
+  bola: "Desenhe o caminho da bola. O primeiro é o snap, saindo do center; os outros são os passes. O número mostra a ordem.",
 };
 
 const foco = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500";
@@ -113,6 +116,14 @@ function IconeFerramenta({ ferramenta }: { ferramenta: Ferramenta }) {
           <path {...comum} d="M5 20l6-7" strokeDasharray="3 3" />
           <ellipse {...comum} cx="15" cy="9" rx="6" ry="4" />
         </>
+      );
+      break;
+    case "bola":
+      desenho = (
+        <g transform="rotate(-35 12 12)">
+          <ellipse {...comum} cx="12" cy="12" rx="9" ry="5.5" />
+          <path {...comum} strokeWidth={1.6} d="M8.5 12h7M10 10.3v3.4M12 10.3v3.4M14 10.3v3.4" />
+        </g>
       );
       break;
   }
@@ -294,8 +305,8 @@ export function Prancheta({
   }, [tocando, duracao]);
 
   function tocar() {
-    if (roteiro.percursos.length === 0) {
-      setAviso("Desenhe uma rota saindo de um jogador para ver a jogada andar.");
+    if (roteiro.percursos.length === 0 && roteiro.voos.length === 0) {
+      setAviso("Desenhe uma rota saindo de um jogador, ou o caminho da bola, para ver a jogada andar.");
       return;
     }
     if (!anim || tempoRef.current >= roteiro.total) tempoRef.current = 0;
@@ -396,11 +407,15 @@ export function Prancheta({
     return melhor;
   }
 
-  /** Traço cujo fim está mais perto do ponto: o próximo traço pode continuar dele. */
-  function pontaEm(p: Ponto, dedo: number): Traco | undefined {
+  /**
+   * Traço cujo fim está mais perto do ponto: o próximo traço pode continuar
+   * dele. A bola só continua de outro caminho da bola, e rota nenhuma sai dele.
+   */
+  function pontaEm(p: Ponto, dedo: number, daBola: boolean): Traco | undefined {
     let melhor: Traco | undefined;
     let menor = Math.max(1.2, dedo);
     for (const t of desenhoRef.current.tracos) {
+      if ((t.tipo === "bola") !== daBola) continue;
       const d = distancia(p, t.pontos[t.pontos.length - 1]);
       if (d <= menor) {
         menor = d;
@@ -436,8 +451,15 @@ export function Prancheta({
       // motion não, porque ele passa por cima dos companheiros.
       const dono = desenhoRef.current.jogadores.find((x) => x.id === rota.base.jogadorId);
       const alvo = jogadorEm(p, 0);
+      // Na bola também não: o passe termina justamente em cima do recebedor.
       const trocou =
-        ferramenta !== "motion" && dono && alvo && alvo.id !== dono.id && alvo.lado === dono.lado && pontosDaRota(rota).length > 1;
+        ferramenta !== "motion" &&
+        ferramenta !== "bola" &&
+        dono &&
+        alvo &&
+        alvo.id !== dono.id &&
+        alvo.lado === dono.lado &&
+        pontosDaRota(rota).length > 1;
       if (!trocou) {
         svgRef.current?.setPointerCapture(e.pointerId);
         arrasto.current = { tipo: "grade", pointerId: e.pointerId, rota, comecou: false, moveu: true, apertou: p };
@@ -453,8 +475,9 @@ export function Prancheta({
     }
     // Começa no que estiver mais perto do dedo: um jogador ou o fim de outro
     // traço (a rota depois do motion, por exemplo).
+    const daBola = ferramenta === "bola";
     const perto = jogadorEm(p, dedo);
-    const ponta = pontaEm(p, dedo);
+    const ponta = pontaEm(p, dedo, daBola);
     const distJogador = perto ? distancia(p, [perto.x, perto.y]) : Infinity;
     const distPonta = ponta ? distancia(p, ponta.pontos[ponta.pontos.length - 1]) : Infinity;
     const j = distJogador <= distPonta ? perto : undefined;
@@ -467,11 +490,12 @@ export function Prancheta({
       cor = j.cor;
     } else if (ponta) {
       inicio = ponta.pontos[ponta.pontos.length - 1];
-      jogadorId = ponta.jogadorId;
+      // O passe que sai de onde a bola chegou não é de quem deu o snap.
+      jogadorId = daBola ? null : ponta.jogadorId;
       cor = ponta.cor;
     }
     svgRef.current?.setPointerCapture(e.pointerId);
-    const base = { id: novoId(), jogadorId, tipo: ferramenta, cor, curva };
+    const base = { id: novoId(), jogadorId, tipo: ferramenta, cor: daBola ? "preto" : cor, curva };
     if (grade) {
       const comeco: Ponto = j || ponta ? inicio : [Math.round(p[0]), Math.round(p[1]) || 0];
       const nova: RotaNaGrade = { base, inicio: comeco };
@@ -493,20 +517,30 @@ export function Prancheta({
     const ny = Math.min(Math.max(j.y + delta[1], -campo.atras + margem), campo.frente - margem);
     const dx = nx - j.x;
     const dy = ny - j.y;
+    const mover = ([px, py]: Ponto): Ponto => [
+      arredondar(Math.min(Math.max(px + dx, -5), 60)),
+      arredondar(Math.min(Math.max(py + dy, -20), 30)),
+    ];
+    // O caminho da bola liga dois jogadores: só a ponta que encosta em quem
+    // foi arrastado, ou no fim de uma rota dele, vai junto. A outra continua
+    // no outro jogador.
+    const ancoras: Ponto[] = [
+      [j.x, j.y],
+      ...original.tracos
+        .filter((t) => t.jogadorId === id && t.tipo !== "bola")
+        .map((t) => t.pontos[t.pontos.length - 1]),
+    ];
+    const encosta = ([px, py]: Ponto) => ancoras.some(([ax, ay]) => Math.hypot(px - ax, py - ay) <= RAIO_JOGADOR + 0.6);
     return {
       v: 1,
       jogadores: original.jogadores.map((x) => (x.id === id ? { ...x, x: arredondar(nx), y: arredondar(ny) } : x)),
-      tracos: original.tracos.map((t) =>
-        t.jogadorId === id
-          ? {
-              ...t,
-              pontos: t.pontos.map(([px, py]): Ponto => [
-                arredondar(Math.min(Math.max(px + dx, -5), 60)),
-                arredondar(Math.min(Math.max(py + dy, -20), 30)),
-              ]),
-            }
-          : t
-      ),
+      tracos: original.tracos.map((t) => {
+        if (t.tipo === "bola") {
+          const ultimo = t.pontos.length - 1;
+          return { ...t, pontos: t.pontos.map((p, i) => ((i === 0 || i === ultimo) && encosta(p) ? mover(p) : p)) };
+        }
+        return t.jogadorId === id ? { ...t, pontos: t.pontos.map(mover) } : t;
+      }),
     };
   }
 
@@ -634,6 +668,25 @@ export function Prancheta({
     setAviso(`${modelo.nome} na prancheta. Se não era isso, use Desfazer.`);
   }
 
+  function espelhar() {
+    const d = desenhoRef.current;
+    if (d.jogadores.length === 0 && d.tracos.length === 0) return;
+    salvarPasso(espelharDesenho(d, campo.largura));
+    setAviso("Jogada espelhada para o outro lado. Para voltar, use Flip de novo.");
+  }
+
+  /** Muda a ordem de um caminho da bola: o primeiro é o snap. */
+  function mudarOrdemDaBola(id: string, posicao: number) {
+    const d = desenhoRef.current;
+    const bolas = caminhosDaBola(d);
+    const atual = bolas.findIndex((t) => t.id === id);
+    if (atual < 0 || atual === posicao) return;
+    const nova = bolas.filter((t) => t.id !== id);
+    nova.splice(posicao, 0, bolas[atual]);
+    let k = 0;
+    salvarPasso({ ...d, tracos: d.tracos.map((t) => (t.tipo === "bola" ? nova[k++] : t)) });
+  }
+
   function limparTracos() {
     if (desenhoRef.current.tracos.length === 0) return;
     salvarPasso({ ...desenhoRef.current, tracos: [] });
@@ -701,6 +754,9 @@ export function Prancheta({
       e.preventDefault();
       if (e.shiftKey) refazer();
       else desfazer();
+    } else if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      espelhar();
     }
   }
 
@@ -866,6 +922,20 @@ export function Prancheta({
           </svg>
           Refazer
         </button>
+        <button
+          type="button"
+          onClick={espelhar}
+          disabled={desenho.jogadores.length === 0 && desenho.tracos.length === 0}
+          className={botaoAcao}
+          title="Espelha a jogada para o outro lado do campo (tecla F)"
+          aria-keyshortcuts="F"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+            <path d="M12 3v18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeDasharray="2.5 2.5" />
+            <path d="M9 6 3 18h6zM15 6l6 12h-6z" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" />
+          </svg>
+          Flip
+        </button>
         <button type="button" onClick={apagarSelecionado} disabled={!selecao} className={botaoAcao}>
           <Icone nome="fechar" className="h-5 w-5" />
           Apagar
@@ -911,7 +981,7 @@ export function Prancheta({
       {/* Altura fixa: a dica muda de tamanho e o campo não pode sair do lugar. */}
       <p className="min-h-[3.75rem] text-sm text-painel-suave sm:min-h-10">
         {anim
-          ? "Os jogadores fazem as rotas: motion antes do snap, o resto depois. Toque em Parar para voltar a editar."
+          ? "Os jogadores fazem as rotas: motion antes do snap, o resto depois, e a bola segue os caminhos dela. Toque em Parar para voltar a editar."
           : rota
             ? "Toque em cada ponto. Para terminar, toque de novo no último ponto ou em Concluir traço."
             : grade && ferramenta !== "mover"
@@ -936,6 +1006,7 @@ export function Prancheta({
       ref={svgRef}
       modalidade={modalidade}
       desenho={anim ? desenhoNoTempo(desenho, roteiro, anim.t) : visivel}
+      bola={anim ? bolaNoTempo(desenho, roteiro, anim.t) : null}
       selecao={anim ? null : rota ? donoDaRota : selecao}
       rascunho={anim ? null : (naGrade ?? rascunho)}
       mira={anim || !rota ? null : mira}
@@ -1006,6 +1077,41 @@ export function Prancheta({
         />
       </div>
     </div>
+  ) : tracoSel?.tipo === "bola" ? (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">Caminho da bola</h3>
+        <button type="button" onClick={() => setSelecao(null)} className={`${botaoSecundario} px-3`}>
+          Fechar
+        </button>
+      </div>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium">Ordem</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {caminhosDaBola(desenho).map((t, i) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={t.id === tracoSel.id}
+              onClick={() => mudarOrdemDaBola(tracoSel.id, i)}
+              className={`${botaoFerramenta(t.id === tracoSel.id)} min-w-11 justify-center`}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-sm text-painel-suave">A bola 1 é o snap. As outras são os passes, na ordem.</p>
+      </fieldset>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="h-5 w-5 accent-forest-700"
+          checked={tracoSel.curva}
+          onChange={(e) => mudarTraco(tracoSel.id, { curva: e.target.checked })}
+        />
+        Caminho em curva
+      </label>
+    </div>
   ) : tracoSel ? (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -1017,7 +1123,7 @@ export function Prancheta({
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">Tipo</legend>
         <div className="flex flex-wrap gap-1.5">
-          {TIPOS_TRACO.map((t) => (
+          {TIPOS_TRACO.filter((t) => t.valor !== "bola").map((t) => (
             <button
               key={t.valor}
               type="button"
