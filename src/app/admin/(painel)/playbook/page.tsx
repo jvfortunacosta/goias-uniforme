@@ -49,9 +49,14 @@ export default async function PlaybookPage({
         acoes={
           <>
             {jogadas.length > 0 && (
-              <Link href={`/admin/playbook/pdf?modalidade=${inicial}`} className={botaoSecundario}>
-                Gerar PDF
-              </Link>
+              <>
+                <Link href={`/admin/playbook/call-sheets?modalidade=${inicial}`} className={botaoSecundario}>
+                  Call sheet
+                </Link>
+                <Link href={`/admin/playbook/pdf?modalidade=${inicial}`} className={botaoSecundario}>
+                  Gerar PDF
+                </Link>
+              </>
             )}
             <Link href={`/admin/playbook/nova?modalidade=${inicial}`} className={botaoPrimario}>
               Nova jogada
