@@ -39,6 +39,8 @@ export type OpcoesFolha = {
   mostrarDetalhes: boolean;
   /** Aproxima o desenho da área usada, para tudo ficar maior. */
   aproximar: boolean;
+  /** Linha miúda no pé de cada folha, como o nome de quem gerou. */
+  rodape?: string;
 };
 
 export type Recorte = { x: number; y: number; largura: number; altura: number };
@@ -214,6 +216,9 @@ export function montarFolhas(jogadas: JogadaDaFolha[], o: OpcoesFolha, medir: Me
       texto: encurtarTexto(o.titulo.trim() || "Playbook", util.largura - larguraPagina - 20, 13, true, medir),
     });
     folha.push({ tipo: "texto", x: largura - MARGEM - larguraPagina, y: MARGEM + 10, tamanho: 9, negrito: false, cor: SUAVE, texto: pagina });
+
+    if (o.rodape)
+      folha.push({ tipo: "texto", x: MARGEM, y: altura - MARGEM + 11, tamanho: 8, negrito: false, cor: SUAVE, texto: encurtarTexto(o.rodape, util.largura, 8, false, medir) });
 
     jogadas.slice(f * o.porFolha, (f + 1) * o.porFolha).forEach((j, i) => {
       const x = util.x + (i % grade.colunas) * (celula.largura + VAO);

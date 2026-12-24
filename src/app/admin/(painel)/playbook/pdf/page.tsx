@@ -1,7 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { CabecalhoPagina } from "@/components/AdminUi";
+import { PdfDosAtletas } from "@/components/playbook/PdfDosAtletas";
 import { PlaybookPdf, type JogadaParaPdf } from "@/components/playbook/PlaybookPdf";
 import { DESENHO_VAZIO, lerDesenho, type Modalidade, type Unidade } from "@/lib/playbook";
+import { pdfDosAtletasLiberado } from "@/lib/pdfDosAtletas";
 import { exigirPagina } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +26,7 @@ export default async function PlaybookPdfPage({ searchParams }: { searchParams: 
       <CabecalhoPagina titulo="Playbook em PDF" voltar={{ href: "/admin/playbook", rotulo: "Playbook" }}>
         Escolha as jogadas, a ordem e quantas vão em cada folha.
       </CabecalhoPagina>
+      <PdfDosAtletas url="/api/admin/playbook/config" liberado={await pdfDosAtletasLiberado()} />
       <PlaybookPdf jogadas={jogadas} modalidadeInicial={modalidade === "flag" ? "flag" : "fullpad"} tituloInicial="Playbook Goiás F.A." />
     </div>
   );
