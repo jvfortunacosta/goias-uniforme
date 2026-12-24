@@ -72,8 +72,10 @@ const TINTA = "#14201a";
 const SUAVE = "#4b5750";
 const LINHA = "#c3ccc5";
 
-export function tamanhoDaFolha(o: Orientacao) {
-  return o === "retrato" ? { largura: A4.menor, altura: A4.maior } : { largura: A4.maior, altura: A4.menor };
+export function tamanhoDaFolha(o: Orientacao, papel: "a4" | "a3" = "a4") {
+  // A folha A3 são duas A4 lado a lado.
+  const [menor, maior] = papel === "a4" ? [A4.menor, A4.maior] : [A4.maior, A4.menor * 2];
+  return o === "retrato" ? { largura: menor, altura: maior } : { largura: maior, altura: menor };
 }
 
 export function encurtarTexto(texto: string, largura: number, tamanho: number, negrito: boolean, medir: Medir): string {

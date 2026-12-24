@@ -1,99 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CampoJogada } from "@/components/playbook/CampoJogada";
+import { criarMedidor, entregarPdf, FolhaSvg, podeCompartilharPdf, type Campos } from "@/components/playbook/FolhaPdf";
 import { AbasFiltro, botaoPrimario, botaoSecundario, CampoBusca, campoTexto, cartao, tituloSecao } from "@/components/AdminUi";
 import { MODALIDADES, rotuloUnidade, UNIDADES, type Modalidade, type Unidade } from "@/lib/playbook";
 import {
   montarFolhas,
   POR_FOLHA,
   tamanhoDaFolha,
-  type Folha,
   type JogadaDaFolha,
   type Medir,
   type OpcoesFolha,
   type Orientacao,
 } from "@/lib/playbookFolhas";
-import { montarPdf, type ImagemPdf, type ItemPdf } from "@/lib/playbookPdf";
-import { baixarArquivo, nomeDoArquivo } from "@/lib/playbookImagem";
 
 export type JogadaParaPdf = JogadaDaFolha & { pronta: boolean };
 
-const FONTE = "Helvetica, Arial, sans-serif";
-/** Pontos por polegada das imagens: nítido no papel e ainda leve no WhatsApp. */
-const NITIDEZ = 300;
-
 const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-function criarMedidor(): Medir {
-  const ctx = document.createElement("canvas").getContext("2d")!;
-  return (texto, tamanho, negrito) => {
-    // Mede grande e reduz: em letra miúda o navegador arredonda.
-    ctx.font = `${negrito ? "bold " : ""}100px ${FONTE}`;
-    return (ctx.measureText(texto).width * tamanho) / 100;
-  };
-}
-
-async function campoEmJpeg(svg: SVGSVGElement, larguraPt: number, alturaPt: number): Promise<ImagemPdf> {
-  const copia = svg.cloneNode(true) as SVGSVGElement;
-  const largura = Math.max(1, Math.round((larguraPt / 72) * NITIDEZ));
-  const altura = Math.max(1, Math.round((alturaPt / 72) * NITIDEZ));
-  copia.removeAttribute("x");
-  copia.removeAttribute("y");
-  copia.setAttribute("width", String(largura));
-  copia.setAttribute("height", String(altura));
-  const imagem = new Image();
-  imagem.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copia))}`;
-  await imagem.decode();
-  const canvas = document.createElement("canvas");
-  canvas.width = largura;
-  canvas.height = altura;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Sem canvas");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, largura, altura);
-  ctx.drawImage(imagem, 0, 0, largura, altura);
-  const blob = await new Promise<Blob>((ok, falha) =>
-    canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Falha na imagem"))), "image/jpeg", 0.92)
-  );
-  return { bytes: new Uint8Array(await blob.arrayBuffer()), largura, altura };
-}
-
-function FolhaSvg({ folha, orientacao, numero, guardar }: { folha: Folha; orientacao: Orientacao; numero: number; guardar: (chave: string, el: SVGSVGElement | null) => void }) {
-  const { largura, altura } = tamanhoDaFolha(orientacao);
-  return (
-    <svg
-      viewBox={`0 0 ${largura} ${altura}`}
-      role="img"
-      aria-label={`Folha ${numero}`}
-      className="block w-full rounded border border-painel-controle bg-white shadow-sm"
-    >
-      {folha.map((e, i) =>
-        e.tipo === "texto" ? (
-          <text key={i} x={e.x} y={e.y} fontSize={e.tamanho} fontWeight={e.negrito ? 700 : 400} fill={e.cor} fontFamily={FONTE}>
-            {e.texto}
-          </text>
-        ) : e.tipo === "caixa" ? (
-          <rect key={i} x={e.x} y={e.y} width={e.largura} height={e.altura} fill={e.fundo ?? "none"} stroke={e.borda} strokeWidth={0.6} />
-        ) : (
-          <CampoJogada
-            key={i}
-            ref={(el) => guardar(e.jogada.id, el)}
-            modalidade={e.jogada.modalidade}
-            desenho={e.jogada.desenho}
-            recorte={e.recorte}
-            reforco={e.reforco}
-            titulo={e.jogada.nome}
-            x={e.x}
-            y={e.y}
-            width={e.largura}
-            height={e.altura}
-          />
-        )
-      )}
-    </svg>
-  );
-}
 
 export function PlaybookPdf({
   jogadas,
@@ -128,13 +51,12 @@ export function PlaybookPdf({
   const [gerando, setGerando] = useState(false);
   const [compartilhavel, setCompartilhavel] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
-  const campos = useRef(new Map<string, SVGSVGElement>());
+  const campos = useRef<Campos>(new Map());
 
   // Só dá para medir texto no navegador, depois que a tela abriu.
   useEffect(() => {
     setMedir(() => criarMedidor());
-    const teste = new File([new Blob([""])], "teste.pdf", { type: "application/pdf" });
-    setCompartilhavel(Boolean(navigator.canShare?.({ files: [teste] })));
+    setCompartilhavel(podeCompartilharPdf());
   }, []);
 
   const porId = useMemo(() => new Map(jogadas.map((j) => [j.id, j])), [jogadas]);
@@ -166,39 +88,8 @@ export function PlaybookPdf({
     setGerando(true);
     setAviso(null);
     try {
-      const paginas: ItemPdf[][] = [];
-      for (const folha of folhas) {
-        const itens: ItemPdf[] = [];
-        for (const e of folha) {
-          if (e.tipo !== "campo") {
-            itens.push(e);
-            continue;
-          }
-          const svg = campos.current.get(e.jogada.id);
-          if (!svg) throw new Error("Desenho fora da tela");
-          itens.push({
-            tipo: "imagem",
-            x: e.x,
-            y: e.y,
-            largura: e.largura,
-            altura: e.altura,
-            imagem: await campoEmJpeg(svg, e.largura, e.altura),
-          });
-        }
-        paginas.push(itens);
-      }
-      const titulo = opcoes.titulo.trim() || "Playbook";
-      const blob = new Blob([montarPdf(paginas, tamanhoDaFolha(opcoes.orientacao), titulo)], { type: "application/pdf" });
-      const nome = nomeDoArquivo(titulo).replace(/\.png$/, ".pdf");
-      if (modo === "compartilhar") {
-        try {
-          await navigator.share({ files: [new File([blob], nome, { type: "application/pdf" })], title: titulo });
-          return;
-        } catch (erro) {
-          if (erro instanceof DOMException && erro.name === "AbortError") return;
-        }
-      }
-      baixarArquivo(blob, nome);
+      const feito = await entregarPdf(folhas, campos.current, tamanhoDaFolha(opcoes.orientacao), opcoes.titulo.trim() || "Playbook", modo);
+      if (feito === "compartilhou") return;
       setAviso(atleta ? "PDF baixado. Agora é só imprimir." : "PDF baixado. Agora é só imprimir ou mandar no grupo.");
     } catch {
       setAviso("Não consegui gerar o PDF. Tente de novo com menos jogadas.");
@@ -355,12 +246,9 @@ export function PlaybookPdf({
               <FolhaSvg
                 key={i}
                 folha={folha}
-                orientacao={opcoes.orientacao}
+                tamanho={tamanhoDaFolha(opcoes.orientacao)}
                 numero={i + 1}
-                guardar={(id, el) => {
-                  if (el) campos.current.set(id, el);
-                  else campos.current.delete(id);
-                }}
+                campos={campos.current}
               />
             ))}
           </div>

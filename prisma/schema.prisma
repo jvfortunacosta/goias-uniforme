@@ -548,3 +548,16 @@ model CadastroPendente {
   @@index([conviteId])
   @@index([criadoEm])
 }
+
+// Folha de chamadas do treinador. Os blocos guardam só os ids das jogadas
+// (src/lib/callSheet.ts): jogada apagada some da folha ao abrir.
+model CallSheet {
+  id            String   @id @default(cuid())
+  nome          String
+  modalidade    String
+  blocos        Json
+  opcoes        Json
+  atualizadoPor String   @default("")
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+}
