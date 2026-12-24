@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TempoDoTraco, TemposDaJogada } from "@/components/playbook/TemposDaJogada";
 import { CampoJogada, type Selecao } from "@/components/playbook/CampoJogada";
 import { botaoSecundario, campoTexto } from "@/components/AdminUi";
 import { Icone } from "@/components/Icone";
@@ -81,6 +82,7 @@ const foco = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring
 const NOMES_FASES: Record<Fase, string> = {
   antes: "Posição inicial",
   motion: "Motion",
+  cadencia: "Cadência",
   snap: "Snap",
   jogada: "Jogada",
   fim: "Fim",
@@ -893,6 +895,12 @@ export function Prancheta({
     salvarPasso({ ...d, tracos: d.tracos.map((t) => (t.id === id ? { ...t, ...mudanca } : t)) });
   }
 
+  function limparTempos() {
+    const d = desenhoRef.current;
+    salvarPasso({ ...d, tracos: d.tracos.map((t) => ({ ...t, atraso: undefined, ritmo: undefined })) });
+    setAviso("Todos voltaram a sair juntos no snap.");
+  }
+
   function aoTeclarNoCampo(e: React.KeyboardEvent<SVGSVGElement>) {
     if (anim) {
       if (e.key === " ") {
@@ -1326,6 +1334,7 @@ export function Prancheta({
         </div>
         <p className="mt-1.5 text-sm text-painel-suave">A bola 1 é o snap. As outras são os passes, na ordem.</p>
       </fieldset>
+      <TempoDoTraco desenho={desenho} traco={tracoSel} aoMudar={mudarTraco} />
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -1370,6 +1379,9 @@ export function Prancheta({
         />
         Traço em curva
       </label>
+      {tracoSel.tipo !== "opcao" && tracoSel.jogadorId && (
+        <TempoDoTraco desenho={desenho} traco={tracoSel} aoMudar={mudarTraco} />
+      )}
       <Cores nome="cor-traco" valor={tracoSel.cor} aoMudar={(c) => mudarTraco(tracoSel.id, { cor: c })} />
     </div>
   ) : null;
@@ -1449,6 +1461,7 @@ export function Prancheta({
               {quadro}
             </div>
             {painelNota}
+            <TemposDaJogada desenho={desenho} aoMudar={mudarTraco} aoLimpar={limparTempos} />
             <div className="flex flex-wrap gap-2">
               {compartilhavel && (
                 <button type="button" onClick={() => exportar("compartilhar")} disabled={gerando || Boolean(anim)} className={botaoAcao}>

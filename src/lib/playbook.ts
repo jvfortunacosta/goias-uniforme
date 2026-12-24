@@ -101,7 +101,25 @@ export type Traco = {
    * então todos os caminhos da bola guardam o mesmo valor.
    */
   parada?: boolean;
+  /**
+   * Tempo no Play, em segundos. No traço de um jogador é quanto ele espera
+   * antes de começar esse traço. No snap é a cadência: quanto o center segura
+   * a bola. No passe é quanto o QB fica com ela antes de lançar. Sem o campo,
+   * o jogador sai na hora e o passe sai sozinho, para chegar com o recebedor.
+   */
+  atraso?: number;
+  /** Quantas vezes a velocidade normal: 0,5 é a metade, 2 é o dobro. */
+  ritmo?: number;
 };
+
+/** Escolhas de velocidade de cada peça no Play. */
+export const RITMOS = [
+  { valor: 0.5, label: "Bem lento" },
+  { valor: 0.75, label: "Lento" },
+  { valor: 1, label: "Normal" },
+  { valor: 1.25, label: "Rápido" },
+  { valor: 1.5, label: "Bem rápido" },
+] as const;
 
 /**
  * Balão de anotação: um texto solto no campo, como "Ler o safety". Não é de
@@ -129,6 +147,8 @@ export const LIMITES = {
   funcao: 280,
   notas: 12,
   nota: 120,
+  /** Segundos de espera de uma peça no Play. */
+  atraso: 10,
   nome: 80,
   formacao: 60,
   situacoes: 8,
@@ -163,6 +183,13 @@ const tracoSchema = z.object({
   curva: z.boolean(),
   pontos: z.array(z.tuple([coordX, coordY])).min(2).max(LIMITES.pontos),
   parada: z.boolean().optional(),
+  atraso: z
+    .number()
+    .min(0)
+    .max(LIMITES.atraso)
+    .transform((n) => Math.round(n * 100) / 100)
+    .optional(),
+  ritmo: z.number().min(0.25).max(3).optional(),
 });
 
 const notaSchema = z.object({

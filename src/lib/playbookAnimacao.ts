@@ -31,7 +31,16 @@ const ALCANCE_DO_PASSE = 6;
 /** A bola na mão fica ao lado do jogador, sem cobrir a letra. */
 const NA_MAO_DESLOCAMENTO: Ponto = [0.75, 0.45];
 
-export type Percurso = { jogadorId: string; antes: Ponto[]; depois: Ponto[] };
+/** Um traço dentro do caminho do jogador: até que distância vai, a espera antes dele e o ritmo. */
+export type Passo = { ate: number; espera: number; ritmo: number };
+
+export type Percurso = {
+  jogadorId: string;
+  antes: Ponto[];
+  depois: Ponto[];
+  passosAntes: Passo[];
+  passosDepois: Passo[];
+};
 
 export type Voo = {
   pontos: Ponto[];
@@ -48,6 +57,8 @@ export type Roteiro = {
   percursos: Percurso[];
   /** Quando começa o motion, o snap e a jogada, e quando tudo acaba (segundos). */
   inicioMotion: number;
+  /** Quando o último motion termina. Daí até o snap é a cadência. */
+  fimMotion: number;
   snap: number;
   inicioJogada: number;
   fimJogada: number;
@@ -55,7 +66,7 @@ export type Roteiro = {
   voos: Voo[];
 };
 
-export type Fase = "antes" | "motion" | "snap" | "jogada" | "fim";
+export type Fase = "antes" | "motion" | "cadencia" | "snap" | "jogada" | "fim";
 
 /** Pontos por onde o jogador passa: a curva vira vários pontos próximos. */
 export function pontosDoTraco(t: Traco): Ponto[] {
@@ -108,6 +119,49 @@ function juntar(destino: Ponto[], pontos: Ponto[]) {
   }
 }
 
+const ritmoDe = (t: Traco) => t.ritmo ?? 1;
+
+/** Quanto tempo o caminho leva, com as esperas e o ritmo de cada traço. */
+function duracaoDosPassos(passos: Passo[], velocidade: number): number {
+  let total = 0;
+  let de = 0;
+  for (const p of passos) {
+    total += p.espera + (p.ate - de) / (velocidade * p.ritmo);
+    de = p.ate;
+  }
+  return total;
+}
+
+/** Quantas jardas o jogador já andou, `t` segundos depois de poder sair. */
+function distanciaNoTempo(passos: Passo[], velocidade: number, t: number): number {
+  let resto = Math.max(0, t);
+  let de = 0;
+  for (const p of passos) {
+    if (resto <= p.espera) return de;
+    resto -= p.espera;
+    const v = velocidade * p.ritmo;
+    const dura = (p.ate - de) / v;
+    if (resto <= dura) return de + resto * v;
+    resto -= dura;
+    de = p.ate;
+  }
+  return de;
+}
+
+/** O contrário: em quantos segundos ele passa pela jarda `d` do caminho. */
+function tempoNaDistancia(passos: Passo[], velocidade: number, d: number): number {
+  let total = 0;
+  let de = 0;
+  for (const p of passos) {
+    total += p.espera;
+    const v = velocidade * p.ritmo;
+    if (d <= p.ate) return total + Math.max(0, d - de) / v;
+    total += (p.ate - de) / v;
+    de = p.ate;
+  }
+  return total;
+}
+
 /** Caminho de cada jogador: o motion (antes do snap) e o resto (depois). */
 export function montarPercursos(desenho: Desenho): Percurso[] {
   const percursos: Percurso[] = [];
@@ -119,6 +173,8 @@ export function montarPercursos(desenho: Desenho): Percurso[] {
     if (restantes.length === 0) continue;
     const antes: Ponto[] = [[j.x, j.y]];
     const depois: Ponto[] = [];
+    const passosAntes: Passo[] = [];
+    const passosDepois: Passo[] = [];
     let atual: Ponto = [j.x, j.y];
     let aindaAntesDoSnap = true;
     for (;;) {
@@ -132,32 +188,43 @@ export function montarPercursos(desenho: Desenho): Percurso[] {
       const pontos = pontosDoTraco(proximo);
       if (proximo.tipo === "motion" && aindaAntesDoSnap) {
         juntar(antes, pontos);
+        passosAntes.push({ ate: comprimento(antes), espera: proximo.atraso ?? 0, ritmo: ritmoDe(proximo) });
       } else {
         if (aindaAntesDoSnap) {
           aindaAntesDoSnap = false;
           depois.push(antes[antes.length - 1]);
         }
         juntar(depois, pontos);
+        passosDepois.push({ ate: comprimento(depois), espera: proximo.atraso ?? 0, ritmo: ritmoDe(proximo) });
       }
       atual = pontos[pontos.length - 1];
     }
     if (antes.length < 2 && depois.length < 2) continue;
-    percursos.push({ jogadorId: j.id, antes: antes.length >= 2 ? antes : [], depois: depois.length >= 2 ? depois : [] });
+    percursos.push({
+      jogadorId: j.id,
+      antes: antes.length >= 2 ? antes : [],
+      depois: depois.length >= 2 ? depois : [],
+      passosAntes,
+      passosDepois,
+    });
   }
   return percursos;
 }
 
 export function montarRoteiro(desenho: Desenho): Roteiro {
   const percursos = montarPercursos(desenho);
-  const maiorMotion = Math.max(0, ...percursos.map((p) => comprimento(p.antes)));
-  const maiorJogada = Math.max(0, ...percursos.map((p) => comprimento(p.depois)));
+  const maiorMotion = Math.max(0, ...percursos.map((p) => duracaoDosPassos(p.passosAntes, VELOCIDADE * FATOR_MOTION)));
+  const maiorJogada = Math.max(0, ...percursos.map((p) => duracaoDosPassos(p.passosDepois, VELOCIDADE)));
   const inicioMotion = PAUSA_INICIAL;
-  const snap = inicioMotion + maiorMotion / (VELOCIDADE * FATOR_MOTION);
+  const fimMotion = inicioMotion + maiorMotion;
+  // A cadência vale mesmo com a bola parada: é ela que segura todo mundo.
+  const snap = fimMotion + (caminhosDaBola(desenho)[0]?.atraso ?? 0);
   const inicioJogada = snap + (maiorMotion > 0 ? PAUSA_SNAP : 0);
-  const fimDosJogadores = inicioJogada + maiorJogada / VELOCIDADE;
+  const fimDosJogadores = inicioJogada + maiorJogada;
   const r: Roteiro = {
     percursos,
     inicioMotion,
+    fimMotion,
     snap,
     inicioJogada,
     fimJogada: fimDosJogadores,
@@ -194,7 +261,7 @@ function quandoPassaPor(p: Percurso, r: Roteiro, alvo: Ponto): { t: number; dist
   for (let k = 0; k <= passos; k++) {
     const d = Math.min(k * 0.25, total);
     const dist = distancia(pontoNaDistancia(p.depois, d), alvo);
-    if (!melhor || dist < melhor.dist - 1e-9) melhor = { t: r.inicioJogada + d / VELOCIDADE, dist };
+    if (!melhor || dist < melhor.dist - 1e-9) melhor = { t: r.inicioJogada + tempoNaDistancia(p.passosDepois, VELOCIDADE, d), dist };
   }
   return melhor && melhor.dist <= ALCANCE_DO_PASSE ? melhor : null;
 }
@@ -220,8 +287,8 @@ function montarVoos(desenho: Desenho, r: Roteiro): Voo[] {
   for (const [i, traco] of caminhosDaBola(desenho).entries()) {
     const pontos = pontosDoTraco(traco);
     const fimDoCaminho = pontos[pontos.length - 1];
-    const tempoCalmo = comprimento(pontos) / VELOCIDADE_BOLA;
-    const tempoRapido = comprimento(pontos) / VELOCIDADE_BOLA_MAXIMA;
+    const tempoCalmo = comprimento(pontos) / (VELOCIDADE_BOLA * ritmoDe(traco));
+    const tempoRapido = Math.min(tempoCalmo, comprimento(pontos) / VELOCIDADE_BOLA_MAXIMA);
     const anterior = voos[i - 1];
 
     // O primeiro caminho é o snap. Os outros são passes: saem depois que a
@@ -234,7 +301,9 @@ function montarVoos(desenho: Desenho, r: Roteiro): Voo[] {
     // começar a recuar logo, e a bola vai atrás dele.
     let alvo: string | null = anterior ? null : maisPerto(desenho, r, fimDoCaminho, r.snap, null);
     if (anterior) {
-      inicio = anterior.fim + NA_MAO;
+      // Com o tempo escolhido na prancheta, o passe sai exatamente nessa hora.
+      const escolhido = traco.atraso;
+      inicio = anterior.fim + (escolhido ?? NA_MAO);
       const encontros = r.percursos
         .filter((p) => p.jogadorId !== anterior.recebedor)
         .map((p) => ({ id: p.jogadorId, passa: quandoPassaPor(p, r, fimDoCaminho) }))
@@ -243,8 +312,10 @@ function montarVoos(desenho: Desenho, r: Roteiro): Voo[] {
       if (encontros[0]) {
         const chegaEm = encontros[0].passa.t;
         alvo = encontros[0].id;
-        inicio = Math.max(inicio, chegaEm - tempoCalmo);
-        tempoNoAr = Math.max(tempoRapido, Math.min(tempoCalmo, chegaEm - inicio));
+        if (escolhido === undefined) {
+          inicio = Math.max(inicio, chegaEm - tempoCalmo);
+          tempoNoAr = Math.max(tempoRapido, Math.min(tempoCalmo, chegaEm - inicio));
+        }
       }
     }
     const fim = inicio + tempoNoAr;
@@ -292,10 +363,10 @@ export function bolaNoTempo(desenho: Desenho, r: Roteiro, t: number): Ponto | nu
 /** Onde o jogador está no segundo `t` da animação. */
 export function posicaoEm(p: Percurso, r: Roteiro, t: number): Ponto {
   if (t >= r.inicioJogada && p.depois.length >= 2) {
-    return pontoNaDistancia(p.depois, (t - r.inicioJogada) * VELOCIDADE);
+    return pontoNaDistancia(p.depois, distanciaNoTempo(p.passosDepois, VELOCIDADE, t - r.inicioJogada));
   }
   if (p.antes.length >= 2) {
-    return pontoNaDistancia(p.antes, Math.max(0, t - r.inicioMotion) * VELOCIDADE * FATOR_MOTION);
+    return pontoNaDistancia(p.antes, distanciaNoTempo(p.passosAntes, VELOCIDADE * FATOR_MOTION, t - r.inicioMotion));
   }
   return p.depois[0] ?? [0, 0];
 }
@@ -318,6 +389,7 @@ export function faseEm(r: Roteiro, t: number): Fase {
   if (t >= r.fimJogada) return "fim";
   if (t >= r.inicioJogada) return "jogada";
   if (r.inicioJogada > r.snap && t >= r.snap) return "snap";
-  if (t >= r.inicioMotion && r.snap > r.inicioMotion) return "motion";
+  if (t >= r.fimMotion && r.snap > r.fimMotion) return "cadencia";
+  if (t >= r.inicioMotion && r.fimMotion > r.inicioMotion) return "motion";
   return "antes";
 }
