@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Selo } from "@/components/AdminUi";
+import { botaoSecundario, Selo } from "@/components/AdminUi";
 import { motivoSemConteudo, SemConteudo } from "@/components/atleta/SemConteudo";
 import { CampoJogada } from "@/components/playbook/CampoJogada";
 import { jogadasDoAtleta, situacaoDoEstudo } from "@/lib/conteudoAtleta";
+import { pdfDosAtletasLiberado } from "@/lib/pdfDosAtletas";
 import { DESENHO_VAZIO, lerDesenho, rotuloUnidade, type Modalidade } from "@/lib/playbook";
 import { exigirAtleta } from "@/lib/sessaoAtleta";
 
@@ -13,12 +14,16 @@ export default async function PlaybookAtletaPage({ searchParams }: { searchParam
   const { atleta } = acesso;
   const motivo = motivoSemConteudo(pode, atleta);
   const jogadas = motivo ? [] : await jogadasDoAtleta(atleta);
+  const comPdf = jogadas.length > 0 && (await pdfDosAtletasLiberado());
   const estudadas = jogadas.filter((j) => situacaoDoEstudo(j) === "sim").length;
   const sufixo = acessos.length > 1 ? `?atleta=${atleta.id}` : "";
 
   return (
     <>
-      <h1 className="font-heading text-2xl font-bold">Jogadas</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading text-2xl font-bold">Jogadas</h1>
+        {comPdf && <Link href={`/atleta/playbook/pdf${sufixo}`} className={botaoSecundario}>Gerar PDF</Link>}
+      </div>
       <p className="mb-5 mt-1 text-[15px] text-painel-suave">
         {jogadas.length > 0 ? `Você estudou ${estudadas} de ${jogadas.length}.` : "O playbook da sua unidade."}
       </p>

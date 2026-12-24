@@ -99,10 +99,13 @@ export function PlaybookPdf({
   jogadas,
   modalidadeInicial,
   tituloInicial,
+  atleta,
 }: {
   jogadas: JogadaParaPdf[];
   modalidadeInicial: Modalidade;
   tituloInicial: string;
+  /** Nome de quem vai imprimir, na área do atleta. Sai no pé de cada folha. */
+  atleta?: string;
 }) {
   const [modalidade, setModalidade] = useState(modalidadeInicial);
   const [unidade, setUnidade] = useState<Unidade | "todas">("todas");
@@ -119,6 +122,7 @@ export function PlaybookPdf({
     mostrarSituacoes: true,
     mostrarDetalhes: true,
     aproximar: true,
+    rodape: atleta ? `Cópia de ${atleta}` : undefined,
   });
   const [medir, setMedir] = useState<Medir | null>(null);
   const [gerando, setGerando] = useState(false);
@@ -195,7 +199,7 @@ export function PlaybookPdf({
         }
       }
       baixarArquivo(blob, nome);
-      setAviso("PDF baixado. Agora é só imprimir ou mandar no grupo.");
+      setAviso(atleta ? "PDF baixado. Agora é só imprimir." : "PDF baixado. Agora é só imprimir ou mandar no grupo.");
     } catch {
       setAviso("Não consegui gerar o PDF. Tente de novo com menos jogadas.");
     } finally {
@@ -249,6 +253,7 @@ export function PlaybookPdf({
             {caixaDeMarcar("aproximar", "Aproximar o desenho para ficar maior")}
             {caixaDeMarcar("mostrarDetalhes", "Explicação e funções (com 1 ou 2 por folha)", opcoes.porFolha > 2)}
           </div>
+          {atleta && <p className="text-sm text-painel-suave">Seu nome sai no pé de cada folha. O playbook é só do time: não passe para fora.</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => gerar("baixar")} disabled={gerando || folhas.length === 0} className={botaoPrimario}>
               {gerando ? "Gerando PDF..." : "Baixar PDF"}
@@ -288,7 +293,7 @@ export function PlaybookPdf({
         <section className={`overflow-hidden ${cartao}`} aria-label="Escolher jogadas">
           <AbasFiltro
             rotulo="Modalidade"
-            opcoes={MODALIDADES.map((m) => ({ valor: m.valor, label: m.label, total: jogadas.filter((j) => j.modalidade === m.valor).length }))}
+            opcoes={MODALIDADES.filter((m) => !atleta || jogadas.some((j) => j.modalidade === m.valor)).map((m) => ({ valor: m.valor, label: m.label, total: jogadas.filter((j) => j.modalidade === m.valor).length }))}
             valor={modalidade}
             aoMudar={(m) => {
               // Campos de tamanhos diferentes: cada PDF leva uma modalidade.
@@ -345,7 +350,7 @@ export function PlaybookPdf({
             {jogadas.length === 0 ? "Desenhe jogadas no playbook para montar o PDF." : "Escolha pelo menos uma jogada para ver a folha."}
           </p>
         ) : (
-          <div className={`grid gap-5 ${opcoes.orientacao === "retrato" ? "xl:grid-cols-2" : ""}`}>
+          <div className={`grid gap-5 ${opcoes.orientacao === "retrato" && !atleta ? "xl:grid-cols-2" : ""}`}>
             {folhas.map((folha, i) => (
               <FolhaSvg
                 key={i}

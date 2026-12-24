@@ -21,11 +21,12 @@ test("folhas: nada sai do papel nem fica por cima, em todos os formatos", () => 
     for (const orientacao of ["retrato", "paisagem"] as const)
       for (const porFolha of POR_FOLHA) {
         const nome = `${modalidade} ${orientacao} ${porFolha}`;
-        const folhas = montarFolhas(jogadas(porFolha + 1, modalidade), { ...opcoes, porFolha, orientacao }, medir);
+        const folhas = montarFolhas(jogadas(porFolha + 1, modalidade), { ...opcoes, porFolha, orientacao, rodape: "Cópia de Atleta" }, medir);
         const papel = tamanhoDaFolha(orientacao);
         assert.equal(folhas.length, 2, nome);
         const campos = folhas[0].filter((e) => e.tipo === "campo");
         assert.equal(campos.length, porFolha, nome);
+        assert.ok(folhas.every((f) => f.some((e) => e.tipo === "texto" && e.texto === "Cópia de Atleta" && campos.every((c) => c.y + c.altura < e.y - e.tamanho))), `${nome}: rodapé`);
         for (const e of folhas.flat()) {
           const [w, h] = e.tipo === "texto" ? [medir(e.texto, e.tamanho, e.negrito), 0] : [e.largura, e.altura];
           assert.ok(e.x >= 0 && e.y >= 0 && e.x + w <= papel.largura + 0.5 && e.y + h <= papel.altura + 0.5, `${nome}: ${JSON.stringify([e.x, e.y, w, h])}`);
