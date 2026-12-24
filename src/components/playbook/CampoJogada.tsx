@@ -43,7 +43,7 @@ function paraTela(frente: number, [x, y]: Ponto): Ponto {
   return [x, frente - y];
 }
 
-function MarcasDoCampo({ modalidade }: { modalidade: Modalidade }) {
+function MarcasDoCampo({ modalidade, numeros }: { modalidade: Modalidade; numeros: boolean }) {
   const campo = CAMPOS[modalidade];
   const altura = alturaDoCampo(campo);
   const linhas: React.ReactNode[] = [];
@@ -52,6 +52,9 @@ function MarcasDoCampo({ modalidade }: { modalidade: Modalidade }) {
     const y = campo.frente - jardas;
     linhas.push(
       <line key={`l${jardas}`} x1={0} x2={campo.largura} y1={y} y2={y} stroke={LINHA_CAMPO} strokeWidth={0.1} />,
+    );
+    if (!numeros) continue;
+    linhas.push(
       <text
         key={`n${jardas}`}
         x={0.5}
@@ -95,13 +98,26 @@ function MarcasDoCampo({ modalidade }: { modalidade: Modalidade }) {
   );
 }
 
-export function TracoSvg({ traco, frente, fantasma = false }: { traco: Traco; frente: number; fantasma?: boolean }) {
+export function TracoSvg({
+  traco,
+  frente,
+  fantasma = false,
+  reforco = 1,
+}: {
+  traco: Traco;
+  frente: number;
+  fantasma?: boolean;
+  /** Traço mais grosso, para o desenho pequeno no papel. */
+  reforco?: number;
+}) {
+  const espessura = ESPESSURA * reforco;
+  const tamanhoSeta = SETA * reforco;
   const cor = CORES[traco.cor];
   const pontos = traco.pontos.map((p) => paraTela(frente, p));
   if (pontos.length < 2) return null;
   const fim = pontos[pontos.length - 1];
   const direcao = direcaoFinal(pontos);
-  const linha = { fill: "none", stroke: cor, strokeWidth: ESPESSURA, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const linha = { fill: "none", stroke: cor, strokeWidth: espessura, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const opacidade = fantasma ? 0.55 : 1;
 
   if (traco.tipo === "bloqueio") {
@@ -109,7 +125,7 @@ export function TracoSvg({ traco, frente, fantasma = false }: { traco: Traco; fr
     return (
       <g opacity={opacidade}>
         <path d={traco.curva ? caminhoCurvo(pontos) : caminhoReto(pontos)} {...linha} />
-        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} {...linha} strokeWidth={ESPESSURA * 1.2} />
+        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} {...linha} strokeWidth={espessura * 1.2} />
       </g>
     );
   }
@@ -122,7 +138,7 @@ export function TracoSvg({ traco, frente, fantasma = false }: { traco: Traco; fr
           d={traco.curva ? caminhoCurvo(pontos) : caminhoReto(pontos)}
           {...linha}
           stroke={COURO}
-          strokeWidth={ESPESSURA * 0.85}
+          strokeWidth={espessura * 0.85}
           strokeDasharray="0.45 0.35"
         />
       </g>
@@ -145,15 +161,15 @@ export function TracoSvg({ traco, frente, fantasma = false }: { traco: Traco; fr
           fill={cor}
           fillOpacity={0.14}
           stroke={cor}
-          strokeWidth={ESPESSURA * 0.8}
+          strokeWidth={espessura * 0.8}
           strokeDasharray="0.55 0.45"
         />
       </g>
     );
   }
 
-  const seta = pontaDeSeta(fim, direcao, SETA);
-  const corpo = recuarFim(pontos, SETA * 0.7);
+  const seta = pontaDeSeta(fim, direcao, tamanhoSeta);
+  const corpo = recuarFim(pontos, tamanhoSeta * 0.7);
   let d: string;
   if (traco.tipo === "motion") d = caminhoReto(zigueZague(corpo, 0.38, 0.95, 1.2));
   else d = traco.curva ? caminhoCurvo(corpo) : caminhoReto(corpo);
@@ -261,11 +277,11 @@ function tamanhoDoRotulo(rotulo: string) {
   return 0.7;
 }
 
-function JogadorSvg({ jogador, frente }: { jogador: Jogador; frente: number }) {
+function JogadorSvg({ jogador, frente, reforco = 1 }: { jogador: Jogador; frente: number; reforco?: number }) {
   const [x, y] = paraTela(frente, [jogador.x, jogador.y]);
   const cor = CORES[jogador.cor];
   const ataque = jogador.lado === "ataque";
-  const r = RAIO_JOGADOR;
+  const r = RAIO_JOGADOR * reforco;
   const texto = (
     <text
       x={x}
@@ -274,7 +290,7 @@ function JogadorSvg({ jogador, frente }: { jogador: Jogador; frente: number }) {
       dominantBaseline="central"
       fontFamily={FONTE}
       fontWeight={700}
-      fontSize={tamanhoDoRotulo(jogador.rotulo)}
+      fontSize={tamanhoDoRotulo(jogador.rotulo) * reforco}
       fill={ataque ? "#ffffff" : cor}
     >
       {jogador.rotulo}
@@ -337,6 +353,8 @@ export function CampoJogada({
   mira = null,
   atenuarTracos = false,
   bola = null,
+  recorte,
+  reforco = 1,
   titulo,
   className,
   ref,
@@ -353,6 +371,10 @@ export function CampoJogada({
   atenuarTracos?: boolean;
   /** Bola em movimento, durante a animação. */
   bola?: Ponto | null;
+  /** Mostra só uma parte do campo, na impressão. */
+  recorte?: { x: number; y: number; largura: number; altura: number };
+  /** Peças e traços maiores, para o desenho pequeno no papel. */
+  reforco?: number;
   /** Texto para leitor de tela. */
   titulo: string;
   className?: string;
@@ -375,13 +397,18 @@ export function CampoJogada({
     <svg
       ref={ref}
       xmlns="http://www.w3.org/2000/svg"
-      viewBox={`0 0 ${Number(campo.largura.toFixed(3))} ${altura}`}
+      viewBox={
+        recorte
+          ? [recorte.x, recorte.y, recorte.largura, recorte.altura].map((n) => Number(n.toFixed(3))).join(" ")
+          : `0 0 ${Number(campo.largura.toFixed(3))} ${altura}`
+      }
       role="img"
       aria-label={titulo}
       className={className}
       {...resto}
     >
-      <MarcasDoCampo modalidade={modalidade} />
+      {/* No recorte, o número da jarda sairia cortado na borda. */}
+      <MarcasDoCampo modalidade={modalidade} numeros={!recorte} />
       {tracoSelecionado && (
         <path
           data-ui=""
@@ -395,11 +422,11 @@ export function CampoJogada({
         />
       )}
       {desenho.tracos.map((t) => (
-        <TracoSvg key={t.id} traco={t} frente={campo.frente} fantasma={atenuarTracos} />
+        <TracoSvg key={t.id} traco={t} frente={campo.frente} fantasma={atenuarTracos} reforco={reforco} />
       ))}
       {rascunho && <TracoSvg traco={rascunho} frente={campo.frente} fantasma />}
       {desenho.jogadores.map((j) => (
-        <JogadorSvg key={j.id} jogador={j} frente={campo.frente} />
+        <JogadorSvg key={j.id} jogador={j} frente={campo.frente} reforco={reforco} />
       ))}
       {caminhos[0] && <BolaSvg ponto={aoLadoDoJogador(caminhos[0].pontos[0], desenho.jogadores)} frente={campo.frente} />}
       {caminhos.map((t, i) => (

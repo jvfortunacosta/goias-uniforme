@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { botaoPrimario, CabecalhoPagina } from "@/components/AdminUi";
+import { botaoPrimario, botaoSecundario, CabecalhoPagina } from "@/components/AdminUi";
 import { PlaybookLista, type ItemPlaybook } from "@/components/playbook/PlaybookLista";
 import { lerDesenho, DESENHO_VAZIO, type Modalidade, type Unidade } from "@/lib/playbook";
 import { exigirPagina } from "@/lib/sessao";
@@ -47,9 +47,16 @@ export default async function PlaybookPage({
       <CabecalhoPagina
         titulo="Playbook"
         acoes={
-          <Link href={`/admin/playbook/nova?modalidade=${inicial}`} className={botaoPrimario}>
-            Nova jogada
-          </Link>
+          <>
+            {jogadas.length > 0 && (
+              <Link href={`/admin/playbook/pdf?modalidade=${inicial}`} className={botaoSecundario}>
+                Gerar PDF
+              </Link>
+            )}
+            <Link href={`/admin/playbook/nova?modalidade=${inicial}`} className={botaoPrimario}>
+              Nova jogada
+            </Link>
+          </>
         }
       >
         {jogadas.length === 0

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  caminhosDaBola,
   CAMPOS,
   desenhoSchema,
   espelharDesenho,
@@ -433,4 +434,70 @@ test("balão: a ponta sai da borda virada para o alvo", () => {
   assert.ok(quina.base.every(([x, y]) => x >= c.esquerda && x <= c.direita && y >= c.baixo && y <= c.cima), "perto da quina a base fica na caixa");
   assert.equal(pontaDaNota({ ...n, ponta: null }), null);
   assert.equal(pontaDaNota({ ...n, ponta: [10.5, 10] }), null, "ponta dentro da caixa não desenha triângulo");
+});
+
+// --- Tempo de cada peça ----------------------------------------------------------
+
+const onde = (d: Desenho, t: number, id: string) => {
+  const j = desenhoNoTempo(d, montarRoteiro(d), t).jogadores.find((x) => x.id === id)!;
+  return [j.x, j.y];
+};
+
+test("tempo: o jogador com atraso espera parado e depois corre normal", () => {
+  const d = desenhoComPasse();
+  d.tracos = [{ ...d.tracos[0], atraso: 1 }];
+  const r = montarRoteiro(d);
+  const inicio = onde(d, 0, "x");
+  assert.deepEqual(onde(d, r.inicioJogada + 0.9, "x"), inicio, "ainda esperando");
+  const [, y] = onde(d, r.inicioJogada + 2, "x");
+  assert.ok(Math.abs(y - (inicio[1] + VELOCIDADE)) < 1e-6, "1 segundo de corrida depois da espera");
+  const semAtraso = { ...d, tracos: [{ ...d.tracos[0], atraso: undefined }] };
+  assert.ok(Math.abs(r.fimJogada - montarRoteiro(semAtraso).fimJogada - 1) < 1e-9);
+});
+
+test("tempo: a espera pode ser no meio da rota, e o ritmo vale só para aquele traço", () => {
+  const d = desenhoComMotion();
+  d.tracos = [
+    { id: "a", jogadorId: "x", tipo: "rota", cor: "preto", curva: false, pontos: [[5, -1], [5, 5]] },
+    { id: "b", jogadorId: "x", tipo: "rota", cor: "preto", curva: false, pontos: [[5, 5], [5, 17]], atraso: 0.5, ritmo: 2 },
+  ];
+  const r = montarRoteiro(d);
+  assert.deepEqual(onde(d, r.inicioJogada + 1.4, "x"), [5, 5], "parou no fim do primeiro traço");
+  assert.ok(Math.abs(onde(d, r.inicioJogada + 2, "x")[1] - 11) < 1e-6, "meio segundo no dobro da velocidade");
+  assert.ok(Math.abs(r.fimJogada - r.inicioJogada - 2.5) < 1e-9);
+});
+
+test("tempo: a cadência segura o snap e ninguém sai antes dele", () => {
+  const d = desenhoComPasse();
+  const antes = montarRoteiro(d);
+  d.tracos = d.tracos.map((t) => (t.id === caminhosDaBola(d)[0].id ? { ...t, atraso: 2 } : t));
+  const r = montarRoteiro(d);
+  assert.ok(Math.abs(r.snap - antes.snap - 2) < 1e-9);
+  assert.equal(r.voos[0].inicio, r.snap);
+  assert.equal(faseEm(r, r.snap - 0.5), "cadencia");
+  assert.deepEqual(onde(d, r.snap - 0.01, "x"), onde(d, 0, "x"));
+  // Com a bola parada, a cadência continua valendo para os jogadores.
+  const parada = { ...d, tracos: d.tracos.map((t) => (t.tipo === "bola" ? { ...t, parada: true } : t)) };
+  assert.equal(montarRoteiro(parada).snap, r.snap);
+});
+
+test("tempo: o passe sai na hora escolhida e ainda vai para o recebedor", () => {
+  const d = desenhoComPasse();
+  const passe = caminhosDaBola(d)[1].id;
+  for (const atraso of [0, 1.5]) {
+    const r = montarRoteiro({ ...d, tracos: d.tracos.map((t) => (t.id === passe ? { ...t, atraso } : t)) });
+    assert.ok(Math.abs(r.voos[1].inicio - r.voos[0].fim - atraso) < 1e-9);
+    assert.equal(r.voos[1].recebedor, "x");
+  }
+});
+
+test("tempo: passa pelo salvar e pelo flip, e valor absurdo é recusado", () => {
+  const d = desenhoComPasse();
+  d.tracos[0] = { ...d.tracos[0], atraso: 1.25, ritmo: 1.5 };
+  const salvo = desenhoSchema.parse(JSON.parse(JSON.stringify(espelharDesenho(d, CAMPOS.fullpad.largura))));
+  assert.equal(salvo.tracos[0].atraso, 1.25);
+  assert.equal(salvo.tracos[0].ritmo, 1.5);
+  for (const ruim of [{ atraso: -1 }, { atraso: 99 }, { ritmo: 0 }]) {
+    assert.equal(desenhoSchema.safeParse({ ...d, tracos: [{ ...d.tracos[0], ...ruim }] }).success, false);
+  }
 });
