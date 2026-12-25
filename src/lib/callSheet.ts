@@ -95,6 +95,7 @@ export function corDoTextoSobre(fundo: string): string {
 }
 
 const MARGEM = 20;
+const MARGEM_CARTAO = 5;
 const TOPO = 20;
 const VAO = 7;
 const ENTRE_BLOCOS = 5;
@@ -192,30 +193,37 @@ export function montarCallSheet(titulo: string, blocos: BlocoResolvido[], o: Opc
   }
   const p: Plano = plano;
 
-  // Encurta as colunas enquanto couber, para nenhuma ficar quase vazia no fim.
-  let arranjo = distribuir(contagens, p.titulo, p.linha, util.altura);
-  const paginas = Math.ceil(arranjo.colunas / p.colunas);
-  for (let h = util.altura; h > p.titulo + p.linha; h -= p.linha / 4) {
-    const menor = distribuir(contagens, p.titulo, p.linha, h);
-    if (menor.colunas > paginas * p.colunas) break;
-    arranjo = menor;
-  }
-
-  const numeros = numerarJogadas(cheios.map((b) => ({ jogadas: b.jogadas.map((j) => j.id) })));
-  const folhas: Folha[] = Array.from({ length: paginas }, (_, i) => {
+  const corpo = preencher(cheios, p, util.altura, { x: MARGEM, y: MARGEM + TOPO }, o.formato, o.numerar, medir);
+  const paginas = corpo.length;
+  const folhas: Folha[] = corpo.map((jogadas, i) => {
     const pagina = paginas > 1 ? `${i + 1} de ${paginas}` : "";
     const w = medir(pagina, 8, false);
     const cabeca: Folha = [
       { tipo: "texto", x: MARGEM, y: MARGEM + 10, tamanho: 13, negrito: true, cor: TINTA, texto: encurtarTexto(titulo.trim() || "Call sheet", util.largura - w - 16, 13, true, medir) },
     ];
     if (pagina) cabeca.push({ tipo: "texto", x: papel.largura - MARGEM - w, y: MARGEM + 10, tamanho: 8, negrito: false, cor: SUAVE, texto: pagina });
-    return cabeca;
+    return [...cabeca, ...jogadas];
   });
+  return { folhas, coube, apertada: p.nota < CONFORTAVEL[o.formato] * 0.75 };
+}
 
+/** Desenha os blocos já no plano escolhido, uma lista de elementos por página. */
+function preencher(cheios: BlocoResolvido[], p: Plano, altura: number, canto: { x: number; y: number }, formato: OpcoesCallSheet["formato"], numerar: boolean, medir: Medir): Folha[] {
+  const contagens = cheios.map((b) => b.jogadas.length);
+  // Encurta as colunas enquanto couber, para nenhuma ficar quase vazia no fim.
+  let arranjo = distribuir(contagens, p.titulo, p.linha, altura);
+  const paginas = Math.ceil(arranjo.colunas / p.colunas);
+  for (let h = altura; h > p.titulo + p.linha; h -= p.linha / 4) {
+    const menor = distribuir(contagens, p.titulo, p.linha, h);
+    if (menor.colunas > paginas * p.colunas) break;
+    arranjo = menor;
+  }
+  const numeros = numerarJogadas(cheios.map((b) => ({ jogadas: b.jogadas.map((j) => j.id) })));
+  const folhas: Folha[] = Array.from({ length: paginas }, () => []);
   for (const l of arranjo.lugares) {
     const folha = folhas[Math.floor(l.coluna / p.colunas)];
-    const x = MARGEM + (l.coluna % p.colunas) * (p.largura + VAO);
-    const y = MARGEM + TOPO + l.y;
+    const x = canto.x + (l.coluna % p.colunas) * (p.largura + VAO);
+    const y = canto.y + l.y;
     const bloco = cheios[l.bloco];
     if (l.linha === null) {
       const t = Math.min(p.titulo * 0.62, 11.5);
@@ -225,9 +233,22 @@ export function montarCallSheet(titulo: string, blocos: BlocoResolvido[], o: Opc
       continue;
     }
     const jogada = bloco.jogadas[l.linha];
-    folha.push(...linhaDaJogada(jogada, o.numerar ? String(numeros.get(jogada.id)) : "", { x, y, cor: bloco.cor, zebra: l.linha % 2 === 1 }, p, o.formato, medir));
+    folha.push(...linhaDaJogada(jogada, numerar ? String(numeros.get(jogada.id)) : "", { x, y, cor: bloco.cor, zebra: l.linha % 2 === 1 }, p, formato, medir));
   }
-  return { folhas, coube, apertada: p.nota < CONFORTAVEL[o.formato] * 0.75 };
+  return folhas;
+}
+
+/** As mesmas jogadas em cartões pequenos. Devolve null se não couber em tantas telas. */
+export function montarCartoes(blocos: BlocoResolvido[], cartao: { largura: number; altura: number }, telas: number, formato: OpcoesCallSheet["formato"], medir: Medir): { telas: Folha[]; tamanhoDaLetra: number } | null {
+  const cheios = blocos.filter((b) => b.jogadas.length > 0);
+  if (cheios.length === 0) return { telas: [], tamanhoDaLetra: 0 };
+  const util = { largura: cartao.largura - MARGEM_CARTAO * 2, altura: cartao.altura - MARGEM_CARTAO * 2 };
+  // Um nome comprido não pode encolher a letra de todos: ele encurta, e o número já diz qual é.
+  const larguras = cheios.flatMap((b) => b.jogadas.map((j) => medir(j.nome, 1, true))).sort((a, b) => a - b);
+  const nomeMaisLargo = Math.max(1, larguras[Math.floor((larguras.length - 1) * 0.8)]);
+  const plano = melhorPlano(cheios.map((b) => b.jogadas.length), formato, telas, util, nomeMaisLargo, true);
+  if (!plano) return null;
+  return { telas: preencher(cheios, plano, util.altura, { x: MARGEM_CARTAO, y: MARGEM_CARTAO }, formato, true, medir), tamanhoDaLetra: plano.letra };
 }
 
 function campo(j: JogadaDaFolha, x: number, y: number, largura: number, altura: number): Elemento {
