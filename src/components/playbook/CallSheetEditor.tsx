@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { botaoPrimario, botaoSecundario, CampoBusca, campoTexto, cartao, tituloSecao } from "@/components/AdminUi";
 import { criarMedidor, entregarPdf, FolhaSvg, podeCompartilharPdf, type Campos } from "@/components/playbook/FolhaPdf";
 import type { JogadaParaPdf } from "@/components/playbook/PlaybookPdf";
+import { PulseiraPdf } from "@/components/playbook/PulseiraPdf";
 import { blocosPorSituacao, CORES_BLOCO, FORMATOS, LIMITES_CALL_SHEET, montarCallSheet, type Bloco, type OpcoesCallSheet } from "@/lib/callSheet";
 import { rotuloUnidade } from "@/lib/playbook";
 import { tamanhoDaFolha, type Medir } from "@/lib/playbookFolhas";
@@ -93,6 +94,7 @@ export function CallSheetEditor({
   const [medir, setMedir] = useState<Medir | null>(null);
   const [compartilhavel, setCompartilhavel] = useState(false);
   const campos = useRef<Campos>(new Map());
+  const [vista, setVista] = useState<"folha" | "pulseira">("folha");
   const mudou = atual !== salvo;
 
   useEffect(() => {
@@ -106,9 +108,10 @@ export function CallSheetEditor({
     return () => window.removeEventListener("beforeunload", segurar);
   }, [mudou]);
 
+  const resolvidos = useMemo(() => blocos.map((b) => ({ ...b, jogadas: b.jogadas.map((id) => porId.get(id)!) })), [blocos, porId]);
   const { folhas, coube, apertada } = useMemo(
-    () => (medir ? montarCallSheet(nome, blocos.map((b) => ({ ...b, jogadas: b.jogadas.map((id) => porId.get(id)!) })), opcoes, medir) : { folhas: [], coube: true, apertada: false }),
-    [medir, nome, blocos, opcoes, porId]
+    () => (medir ? montarCallSheet(nome, resolvidos, opcoes, medir) : { folhas: [], coube: true, apertada: false }),
+    [medir, nome, resolvidos, opcoes]
   );
   const tamanho = tamanhoDaFolha(opcoes.orientacao, opcoes.papel);
   const mudar = (m: Partial<OpcoesCallSheet>) => setOpcoes((o) => ({ ...o, ...m }));
@@ -176,8 +179,8 @@ export function CallSheetEditor({
             </label>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={salvar} disabled={ocupado !== null || !mudou} className={botaoPrimario}>{ocupado === "salvando" ? "Salvando..." : mudou ? "Salvar" : "Salva"}</button>
-              <button type="button" onClick={() => gerar("baixar")} disabled={ocupado !== null || folhas.length === 0} className={botaoSecundario}>{ocupado === "gerando" ? "Gerando PDF..." : "Baixar PDF"}</button>
-              {compartilhavel && <button type="button" onClick={() => gerar("compartilhar")} disabled={ocupado !== null || folhas.length === 0} className={botaoSecundario}>Compartilhar</button>}
+              <button type="button" onClick={() => gerar("baixar")} disabled={ocupado !== null || folhas.length === 0 || vista !== "folha"} className={botaoSecundario}>{ocupado === "gerando" ? "Gerando PDF..." : "Baixar PDF"}</button>
+              {compartilhavel && vista === "folha" && <button type="button" onClick={() => gerar("compartilhar")} disabled={ocupado !== null || folhas.length === 0} className={botaoSecundario}>Compartilhar</button>}
             </div>
             <p role="status" className={aviso ? `text-sm font-semibold ${aviso.erro ? "text-red-700" : "text-forest-700"}` : "sr-only"}>{aviso?.texto ?? ""}</p>
           </div>
@@ -250,7 +253,19 @@ export function CallSheetEditor({
       </div>
 
       <section aria-labelledby="cs-previa" className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-        <h2 id="cs-previa" className={`mb-3 ${tituloSecao}`}>Prévia{folhas.length > 0 && ` (${folhas.length} ${folhas.length === 1 ? "página" : "páginas"})`}</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="cs-previa" className={tituloSecao}>Prévia{vista === "folha" && folhas.length > 0 && ` (${folhas.length} ${folhas.length === 1 ? "página" : "páginas"})`}</h2>
+          <div role="group" aria-label="O que ver" className="flex rounded-lg border border-painel-controle bg-white p-1">
+            {([["folha", "Call sheet"], ["pulseira", "Wristcoach"]] as const).map(([valor, texto]) => (
+              <button key={valor} type="button" aria-pressed={vista === valor} onClick={() => setVista(valor)} className={`min-h-11 rounded-md px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${vista === valor ? "bg-forest-700 text-white" : "hover:bg-painel-fundo"}`}>{texto}</button>
+            ))}
+          </div>
+        </div>
+        {vista === "pulseira" ? (
+          <div className="lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
+            {medir && <PulseiraPdf nome={nome} blocos={resolvidos} medir={medir} compartilhavel={compartilhavel} />}
+          </div>
+        ) : (<>
         {!coube ? (
           <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Não coube no número de páginas que você pediu, então usei mais. Tente A3, só texto ou menos jogadas.</p>
         ) : apertada && (
@@ -263,6 +278,7 @@ export function CallSheetEditor({
             {folhas.map((folha, i) => <FolhaSvg key={i} folha={folha} tamanho={tamanho} numero={i + 1} campos={campos.current} />)}
           </div>
         )}
+        </>)}
       </section>
     </div>
   );
