@@ -5,7 +5,7 @@ import { botaoPrimario, botaoSecundario, CampoBusca, campoTexto, cartao, tituloS
 import { criarMedidor, entregarPdf, FolhaSvg, podeCompartilharPdf, type Campos } from "@/components/playbook/FolhaPdf";
 import type { JogadaParaPdf } from "@/components/playbook/PlaybookPdf";
 import { PulseiraPdf } from "@/components/playbook/PulseiraPdf";
-import { blocosPorSituacao, CORES_BLOCO, FORMATOS, LIMITES_CALL_SHEET, montarCallSheet, type Bloco, type OpcoesCallSheet } from "@/lib/callSheet";
+import { blocosPorSituacao, CORES_BLOCO, FORMATOS, LIMITES_CALL_SHEET, montarCallSheet, unidadesComSituacao, type Bloco, type OpcoesCallSheet } from "@/lib/callSheet";
 import { rotuloUnidade } from "@/lib/playbook";
 import { tamanhoDaFolha, type Medir } from "@/lib/playbookFolhas";
 
@@ -194,9 +194,9 @@ export function CallSheetEditor({
           {blocos.length === 0 && (
             <div className={`space-y-3 p-5 ${cartao}`}>
               <p className="text-sm text-painel-suave">Divida do seu jeito: por tipo de jogada, por situação ou os dois. A mesma jogada pode entrar em vários blocos.</p>
-              {jogadas.some((j) => j.situacoes.length > 0) && (
-                <button type="button" className={botaoSecundario} onClick={() => setBlocos(blocosPorSituacao(jogadas.filter((j) => j.pronta), novoId))}>Montar pelas situações das jogadas prontas</button>
-              )}
+              {unidadesComSituacao(jogadas).map((u) => (
+                <button key={u} type="button" className={botaoSecundario} onClick={() => setBlocos(blocosPorSituacao(jogadas.filter((j) => j.pronta && j.unidade === u), novoId))}>Montar pelas situações: {rotuloUnidade(u).toLowerCase()}</button>
+              ))}
             </div>
           )}
           <ol className="space-y-3">

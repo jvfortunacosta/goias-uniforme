@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blocosPorSituacao, corDoTextoSobre, CORES_BLOCO, montarCallSheet, numerarJogadas, OPCOES_PADRAO, type BlocoResolvido } from "@/lib/callSheet";
+import { blocosPorSituacao, corDoTextoSobre, CORES_BLOCO, montarCallSheet, numerarJogadas, OPCOES_PADRAO, unidadesComSituacao, type BlocoResolvido } from "@/lib/callSheet";
 import { desenhoInicial } from "@/lib/playbookFormacoes";
 import { tamanhoDaFolha, type JogadaDaFolha } from "@/lib/playbookFolhas";
 
@@ -56,6 +56,12 @@ test("montar pelas situações repete a jogada em cada uma", () => {
   let n = 0;
   const b = blocosPorSituacao([jogada(1), jogada(2)], () => String(n++));
   assert.deepEqual(b.map((x) => [x.nome, x.jogadas]), [["1ª descida", ["j2"]], ["Red zone", ["j1", "j2"]]]);
+});
+
+test("ataque e defesa montam folhas separadas", () => {
+  const j = (unidade: string, pronta = true, situacoes = ["Red zone"]) => ({ unidade, pronta, situacoes });
+  assert.deepEqual(unidadesComSituacao([j("defesa"), j("ataque"), j("especiais", false)]), ["ataque", "defesa"]);
+  assert.deepEqual(unidadesComSituacao([j("ataque", true, [])]), []);
 });
 
 test("título do bloco sempre com contraste", () => {
