@@ -76,6 +76,10 @@ export function numerarJogadas(blocos: Pick<Bloco, "jogadas">[]): Map<string, nu
   return numeros;
 }
 
+/** Unidades que têm jogada pronta com situação. Ataque e defesa não dividem folha. */
+export const unidadesComSituacao = (jogadas: { unidade: string; pronta: boolean; situacoes: string[] }[]): string[] =>
+  ["ataque", "defesa", "especiais"].filter((u) => jogadas.some((j) => j.unidade === u && j.pronta && j.situacoes.length > 0));
+
 /** Um bloco para cada situação já marcada nas jogadas. */
 export function blocosPorSituacao(jogadas: Pick<JogadaDaFolha, "id" | "situacoes">[], novoId: () => string): Bloco[] {
   const grupos = new Map<string, string[]>();
