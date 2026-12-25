@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { botaoPrimario, botaoSecundario, CabecalhoPagina } from "@/components/AdminUi";
+import { PainelEstudo } from "@/components/playbook/PainelEstudo";
 import { PlaybookLista, type ItemPlaybook } from "@/components/playbook/PlaybookLista";
+import { carregarEstudoDoTime } from "@/lib/estudoDoTimeDados";
 import { lerDesenho, DESENHO_VAZIO, type Modalidade, type Unidade } from "@/lib/playbook";
 import { exigirPagina } from "@/lib/sessao";
 
@@ -14,7 +16,8 @@ export default async function PlaybookPage({
 }) {
   await exigirPagina("playbook");
   const { modalidade } = await searchParams;
-  const linhas = await prisma.jogada.findMany({
+  const [linhas, estudo] = await Promise.all([
+    prisma.jogada.findMany({
     orderBy: [{ unidade: "asc" }, { nome: "asc" }],
     select: {
       id: true,
@@ -26,7 +29,9 @@ export default async function PlaybookPage({
       pronta: true,
       desenho: true,
     },
-  });
+    }),
+    carregarEstudoDoTime(),
+  ]);
   const jogadas: ItemPlaybook[] = linhas.map((j) => ({
     ...j,
     modalidade: j.modalidade as Modalidade,
@@ -68,6 +73,7 @@ export default async function PlaybookPage({
           ? "Jogadas desenhadas na prancheta, com a função de cada posição."
           : `${jogadas.length} ${jogadas.length === 1 ? "jogada" : "jogadas"}, ${prontas} ${prontas === 1 ? "pronta" : "prontas"}.`}
       </CabecalhoPagina>
+      {jogadas.length > 0 && <PainelEstudo dados={estudo} jogadas={jogadas} />}
       <PlaybookLista jogadas={jogadas} modalidadeInicial={inicial} />
     </div>
   );

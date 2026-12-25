@@ -3,6 +3,7 @@ import { CabecalhoPagina, cartao, EstadoVazio } from "@/components/AdminUi";
 import { Icone, type NomeIcone } from "@/components/Icone";
 import { secoesPermitidas } from "@/lib/adminAcesso";
 import { temPermissao } from "@/lib/auth";
+import { carregarEstudoDoTime } from "@/lib/estudoDoTimeDados";
 import { formatCents } from "@/lib/format";
 import { getConfiguracaoLoja, seletivaAbertaAgora, vendasEstaoAbertas } from "@/lib/loja";
 import { competenciaDoDia, hojeEmBrasilia, maiuscula, nomeDoMes } from "@/lib/mensalidades";
@@ -61,7 +62,7 @@ export default async function AdminInicioPage() {
   const mes = competenciaDoDia(hoje);
   const inicioDoMes = new Date(`${mes}-01T00:00:00-03:00`);
 
-  const [pendencias, config, mensalidades, vendas, inscricoes, proximoJogo] = await Promise.all([
+  const [pendencias, config, mensalidades, vendas, inscricoes, proximoJogo, estudo] = await Promise.all([
     carregarPendencias(secoes.join(",")),
     getConfiguracaoLoja(),
     pode("mensalidades") ? resumoDoMes(mes) : null,
@@ -76,6 +77,7 @@ export default async function AdminInicioPage() {
     pode("agenda")
       ? prisma.jogo.findFirst({ where: { ativo: true, dataHora: { gte: new Date() } }, orderBy: { dataHora: "asc" } })
       : null,
+    pode("playbook") ? carregarEstudoDoTime() : null,
   ]);
 
   const tarefas: Tarefa[] = [];
@@ -173,6 +175,13 @@ export default async function AdminInicioPage() {
       rotulo: "Seletiva",
       valor: plural(atletas.filter((a) => a.status === "pago").length, "confirmado", "confirmados"),
       detalhe: `de ${plural(atletas.length, "inscrito", "inscritos")}, inscrições ${seletivaAbertaAgora(config) ? "abertas" : "encerradas"}`,
+    });
+  }
+  if (estudo && estudo.total > 0) {
+    numeros.push({
+      rotulo: "Playbook estudado",
+      valor: `${estudo.porcento}%`,
+      detalhe: estudo.porAtleta.length ? plural(estudo.porAtleta.length, "atleta devendo", "atletas devendo") : "todo mundo em dia",
     });
   }
   if (proximoJogo) {

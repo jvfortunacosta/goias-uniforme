@@ -3,13 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Icone } from "@/components/Icone";
 import { enviarJson } from "@/lib/enviarJson";
 
 const ABAS = [
-  { href: "/atleta", label: "Mensalidades" },
-  { href: "/atleta/playbook", label: "Jogadas" },
-  { href: "/atleta/videos", label: "Vídeos" },
-];
+  { href: "/atleta", label: "Mensalidades", icone: "mensalidades" },
+  { href: "/atleta/playbook", label: "Jogadas", icone: "playbook" },
+  { href: "/atleta/videos", label: "Vídeos", icone: "videos" },
+] as const;
 const foco = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pitch";
 
 export function MenuAtleta({ atletas }: { atletas: { id: string; nome: string }[] }) {
@@ -20,6 +21,8 @@ export function MenuAtleta({ atletas }: { atletas: { id: string; nome: string }[
   // Só quem acompanha mais de um atleta precisa do nome no endereço.
   const com = (href: string, id = atual?.id) => (atletas.length > 1 && id ? `${href}?atleta=${id}` : href);
 
+  const ehAtiva = (href: string) => (href === "/atleta" ? pathname === "/atleta" : pathname.startsWith(href));
+
   async function sair() {
     await enviarJson("POST", "/api/atleta/sair");
     router.replace("/atleta/entrar");
@@ -27,9 +30,10 @@ export function MenuAtleta({ atletas }: { atletas: { id: string; nome: string }[
   }
 
   return (
+    <>
     <header className="bg-forest-800 text-chalk">
       <div className="mx-auto max-w-3xl px-4">
-        <div className="flex items-center justify-between gap-3 pt-3">
+        <div className="flex items-center justify-between gap-3 py-2 sm:pb-0 sm:pt-3">
           <Link href="/" className={`flex min-h-11 items-center gap-2.5 rounded ${foco}`}>
             <Image src="/marca/logo-branca.png" alt="Goiás F.A., voltar ao site" width={36} height={40} className="h-9 w-auto" />
             <span className="font-heading font-bold">Área do atleta</span>
@@ -54,9 +58,9 @@ export function MenuAtleta({ atletas }: { atletas: { id: string; nome: string }[
             ))}
           </nav>
         )}
-        <nav aria-label="Seções" className="flex">
+        <nav aria-label="Seções" className="hidden sm:flex">
           {ABAS.map((aba) => {
-            const ativa = aba.href === "/atleta" ? pathname === "/atleta" : pathname.startsWith(aba.href);
+            const ativa = ehAtiva(aba.href);
             return (
               <Link
                 key={aba.href}
@@ -73,5 +77,28 @@ export function MenuAtleta({ atletas }: { atletas: { id: string; nome: string }[
         </nav>
       </div>
     </header>
+    {/* No celular as seções ficam embaixo, perto do polegar, como num aplicativo. */}
+    <nav
+      aria-label="Seções"
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-painel-linha bg-white pb-[env(safe-area-inset-bottom)] print:hidden sm:hidden"
+    >
+      {ABAS.map((aba) => {
+        const ativa = ehAtiva(aba.href);
+        return (
+          <Link
+            key={aba.href}
+            href={com(aba.href)}
+            aria-current={ativa ? "page" : undefined}
+            className={`flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest-500 ${
+              ativa ? "font-semibold text-forest-500" : "font-medium text-painel-suave"
+            }`}
+          >
+            <Icone nome={aba.icone} className="h-[22px] w-[22px]" />
+            {aba.label}
+          </Link>
+        );
+      })}
+    </nav>
+    </>
   );
 }

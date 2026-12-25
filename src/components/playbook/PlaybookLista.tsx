@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CampoJogada } from "@/components/playbook/CampoJogada";
+import { JogadaViva } from "@/components/playbook/JogadaViva";
 import { AbasFiltro, botaoPrimario, CampoBusca, cartao, EstadoVazio, Selo } from "@/components/AdminUi";
 import { MODALIDADES, rotuloUnidade, UNIDADES, type Desenho, type Modalidade, type Unidade } from "@/lib/playbook";
 
@@ -95,16 +95,17 @@ export function PlaybookLista({ jogadas, modalidadeInicial }: { jogadas: ItemPla
         </EstadoVazio>
       ) : (
         <ul className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
-          {visiveis.map((j) => (
+          {visiveis.map((j, i) => (
             <li
-              key={j.id}
-              className="group relative overflow-hidden rounded-xl border border-painel-linha bg-white transition-shadow hover:shadow-md"
+              key={`${unidade}-${j.id}`}
+              data-jogada
+              className="entra group relative overflow-hidden rounded-xl border border-painel-linha bg-white transition duration-200 hover:-translate-y-0.5 hover:border-forest-500 hover:shadow-lg"
+              style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             >
-              <CampoJogada
+              <JogadaViva
+                nome={j.nome}
                 modalidade={j.modalidade}
                 desenho={j.desenho}
-                titulo=""
-                aria-hidden="true"
                 className={`block w-full bg-[#f4f8f3] ${j.modalidade === "flag" ? "aspect-[4/3]" : "aspect-[16/9]"}`}
               />
               <div className="border-t border-painel-linha px-4 py-3">

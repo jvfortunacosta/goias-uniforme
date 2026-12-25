@@ -13,7 +13,7 @@ export default async function AreaLayout({ children }: { children: React.ReactNo
       <Suspense>
         <MenuAtleta atletas={acessos.map((a) => ({ id: a.atleta.id, nome: a.atleta.nome }))} />
       </Suspense>
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6">
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-6 sm:pb-16">
         <FaixaInstalarApp />
         {children}
       </main>

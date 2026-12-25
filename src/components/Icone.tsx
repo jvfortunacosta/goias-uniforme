@@ -54,6 +54,12 @@ const DESENHOS = {
       <path d="M10.5 15.5h2.5" />
     </>
   ),
+  videos: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M10 9v6l5-3z" />
+    </>
+  ),
   adicionar: <path d="M12 5v14M5 12h14" />,
   busca: (
     <>
