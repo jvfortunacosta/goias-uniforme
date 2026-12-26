@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   alturaDoCampo,
   aoLadoDoJogador,
@@ -43,7 +44,8 @@ function paraTela(frente: number, [x, y]: Ponto): Ponto {
   return [x, frente - y];
 }
 
-function MarcasDoCampo({ modalidade, numeros }: { modalidade: Modalidade; numeros: boolean }) {
+/** Memorizado: no Play só os jogadores e a bola mudam de um quadro para o outro. */
+const MarcasDoCampo = memo(function MarcasDoCampo({ modalidade, numeros }: { modalidade: Modalidade; numeros: boolean }) {
   const campo = CAMPOS[modalidade];
   const altura = alturaDoCampo(campo);
   const linhas: React.ReactNode[] = [];
@@ -96,9 +98,9 @@ function MarcasDoCampo({ modalidade, numeros }: { modalidade: Modalidade; numero
       />
     </g>
   );
-}
+});
 
-export function TracoSvg({
+export const TracoSvg = memo(function TracoSvg({
   traco,
   frente,
   fantasma = false,
@@ -179,7 +181,7 @@ export function TracoSvg({
       <polygon points={seta.map((p) => p.join(",")).join(" ")} fill={cor} />
     </g>
   );
-}
+});
 
 /** Bola de futebol americano, com os cadarços. */
 export function BolaSvg({ ponto, frente, escala = 1 }: { ponto: Ponto; frente: number; escala?: number }) {
@@ -187,12 +189,12 @@ export function BolaSvg({ ponto, frente, escala = 1 }: { ponto: Ponto; frente: n
   const rx = 0.62 * escala;
   const ry = 0.38 * escala;
   return (
-    <g transform={`rotate(-35 ${x} ${y})`}>
-      <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={COURO} stroke="#ffffff" strokeWidth={0.09} />
+    <g transform={`translate(${x} ${y}) rotate(-35)`}>
+      <ellipse rx={rx} ry={ry} fill={COURO} stroke="#ffffff" strokeWidth={0.09} />
       <g stroke="#ffffff" strokeWidth={0.07} strokeLinecap="round">
-        <line x1={x - rx * 0.42} x2={x + rx * 0.42} y1={y} y2={y} />
+        <line x1={-rx * 0.42} x2={rx * 0.42} y1={0} y2={0} />
         {[-0.25, 0, 0.25].map((k) => (
-          <line key={k} x1={x + rx * k} x2={x + rx * k} y1={y - ry * 0.32} y2={y + ry * 0.32} />
+          <line key={k} x1={rx * k} x2={rx * k} y1={-ry * 0.32} y2={ry * 0.32} />
         ))}
       </g>
     </g>
@@ -277,42 +279,39 @@ function tamanhoDoRotulo(rotulo: string) {
   return 0.7;
 }
 
+/** A peça em volta do ponto zero. Quem anda é o grupo de fora, com a letra e a cor juntas. */
+const PecaSvg = memo(function PecaSvg({ rotulo, corDaPeca, lado, reforco }: { rotulo: string; corDaPeca: Jogador["cor"]; lado: Jogador["lado"]; reforco: number }) {
+  const cor = CORES[corDaPeca];
+  const ataque = lado === "ataque";
+  const r = RAIO_JOGADOR * reforco;
+  // O center vai num quadrado, como nos playbooks.
+  const quadrado = ataque && rotulo.toUpperCase() === "C";
+  return (
+    <>
+      {quadrado ? (
+        <rect x={-r} y={-r} width={r * 2} height={r * 2} rx={0.15} fill={cor} stroke="#ffffff" strokeWidth={0.12} />
+      ) : (
+        <circle r={r} fill={ataque ? cor : "#ffffff"} stroke={ataque ? "#ffffff" : cor} strokeWidth={ataque ? 0.12 : 0.22} />
+      )}
+      <text
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontFamily={FONTE}
+        fontWeight={700}
+        fontSize={tamanhoDoRotulo(rotulo) * reforco}
+        fill={ataque ? "#ffffff" : cor}
+      >
+        {rotulo}
+      </text>
+    </>
+  );
+});
+
 function JogadorSvg({ jogador, frente, reforco = 1 }: { jogador: Jogador; frente: number; reforco?: number }) {
   const [x, y] = paraTela(frente, [jogador.x, jogador.y]);
-  const cor = CORES[jogador.cor];
-  const ataque = jogador.lado === "ataque";
-  const r = RAIO_JOGADOR * reforco;
-  const texto = (
-    <text
-      x={x}
-      y={y}
-      textAnchor="middle"
-      dominantBaseline="central"
-      fontFamily={FONTE}
-      fontWeight={700}
-      fontSize={tamanhoDoRotulo(jogador.rotulo) * reforco}
-      fill={ataque ? "#ffffff" : cor}
-    >
-      {jogador.rotulo}
-    </text>
-  );
-  // O center vai num quadrado, como nos playbooks.
-  const quadrado = ataque && jogador.rotulo.toUpperCase() === "C";
   return (
-    <g>
-      {quadrado ? (
-        <rect x={x - r} y={y - r} width={r * 2} height={r * 2} rx={0.15} fill={cor} stroke="#ffffff" strokeWidth={0.12} />
-      ) : (
-        <circle
-          cx={x}
-          cy={y}
-          r={r}
-          fill={ataque ? cor : "#ffffff"}
-          stroke={ataque ? "#ffffff" : cor}
-          strokeWidth={ataque ? 0.12 : 0.22}
-        />
-      )}
-      {texto}
+    <g transform={`translate(${x} ${y})`}>
+      <PecaSvg rotulo={jogador.rotulo} corDaPeca={jogador.cor} lado={jogador.lado} reforco={reforco} />
     </g>
   );
 }
