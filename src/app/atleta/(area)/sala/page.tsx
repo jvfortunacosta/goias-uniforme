@@ -9,8 +9,8 @@ import { exigirAtleta } from "@/lib/sessaoAtleta";
 export const dynamic = "force-dynamic";
 
 export default async function SalaDoAtletaPage({ searchParams }: { searchParams: Promise<{ atleta?: string; m?: string }> }) {
-  const { atleta: escolhido, m } = await searchParams;
-  const { acessos, acesso, pode } = await exigirAtleta("esportivo", escolhido);
+  const { acessos, acesso, pode } = await exigirAtleta("esportivo", (await searchParams).atleta);
+  const { m } = await searchParams;
   const { atleta } = acesso;
   const modalidade = modalidadeDaAula(m, atleta.modalidades);
   const nota = pode ? await prisma.quizDeRotas.findUnique({ where: { atletaId_modalidade: { atletaId: atleta.id, modalidade } } }) : null;
