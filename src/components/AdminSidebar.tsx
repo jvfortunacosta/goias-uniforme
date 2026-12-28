@@ -37,6 +37,7 @@ const AREAS: Area[] = [
     icone: "playbook",
     paginas: [
       { href: "/admin/playbook", secao: "playbook", label: "Jogadas" },
+      { href: "/admin/playbook/sala", secao: "playbook", label: "Sala de aula" },
       { href: "/admin/videoteca", secao: "playbook", label: "Vídeos de jogada" },
     ],
   },
@@ -173,7 +174,8 @@ export function AdminSidebar({
         {varias && ativa && (
           <ul className="mb-1 ml-[1.35rem] mt-0.5 space-y-0.5 border-l border-painel-linha pl-3">
             {area.paginas.map((p) => {
-              const atual = estaEm(pathname, p.href);
+              // A Sala de aula fica dentro de /admin/playbook: vale o endereço mais longo.
+              const atual = estaEm(pathname, p.href) && !area.paginas.some((o) => o.href.length > p.href.length && estaEm(pathname, o.href));
               return (
                 <li key={p.href}>
                   <Link

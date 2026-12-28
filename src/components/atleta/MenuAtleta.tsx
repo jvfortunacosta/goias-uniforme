@@ -9,6 +9,7 @@ import { enviarJson } from "@/lib/enviarJson";
 const ABAS = [
   { href: "/atleta", label: "Mensalidades", icone: "mensalidades" },
   { href: "/atleta/playbook", label: "Jogadas", icone: "playbook" },
+  { href: "/atleta/sala", label: "Sala de aula", icone: "aula" },
   { href: "/atleta/videos", label: "Vídeos", icone: "videos" },
 ] as const;
 const foco = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pitch";

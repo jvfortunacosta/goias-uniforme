@@ -60,6 +60,12 @@ const DESENHOS = {
       <path d="M10 9v6l5-3z" />
     </>
   ),
+  aula: (
+    <>
+      <path d="m12 4 10 5-10 5L2 9z" />
+      <path d="M6 11.2V16c1.6 1.7 3.6 2.5 6 2.5s4.4-.8 6-2.5v-4.8M22 9v6" />
+    </>
+  ),
   adicionar: <path d="M12 5v14M5 12h14" />,
   busca: (
     <>
