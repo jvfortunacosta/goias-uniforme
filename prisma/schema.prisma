@@ -307,6 +307,7 @@ model Atleta {
   historico           HistoricoAtleta[]
   estudos             EstudoJogada[]
   acordos             Acordo[]
+  quizzes             QuizDeRotas[]
 
   @@index([ativo, nome])
   @@index([email])
@@ -444,6 +445,21 @@ model EstudoJogada {
 
   @@id([jogadaId, atletaId])
   @@index([atletaId])
+}
+
+// Quiz da Sala de aula. As rotas ficam no código (src/lib/rotas.ts).
+model QuizDeRotas {
+  atletaId   String
+  atleta     Atleta   @relation(fields: [atletaId], references: [id], onDelete: Cascade)
+  modalidade String
+  melhor     Int
+  // Da última rodada: nota e números das rotas erradas.
+  acertos    Int
+  erradas    Int[]
+  vezes      Int      @default(1)
+  em         DateTime @default(now())
+
+  @@id([atletaId, modalidade])
 }
 
 // Vídeo de jogo ou treino, num depósito fechado: só abre com endereço
